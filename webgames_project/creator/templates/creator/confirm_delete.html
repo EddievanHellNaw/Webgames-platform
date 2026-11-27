@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'creator/css/creator.css' %}">{% endblock %}
+{% block title %}Delete {{ activity.title }} · Creator Studio{% endblock %}
+{% block content %}
+<section class="creator-dashboard">
+  <header class="creator-hero">
+    <a class="creator-back-link" href="{% url 'creator:edit' kind activity.pk %}">← Back to activity</a>
+    <span class="app-kicker">{{ label }}</span>
+    <h1>Delete {{ activity.title }}?</h1>
+  </header>
+  <section class="app-panel creator-editor-panel creator-delete-panel">
+    {% if has_sessions %}
+      <p>This activity has been used in a session, so it cannot be deleted without losing historical reports or student work. You can unpublish it from the editor to prevent future use.</p>
+      <a class="app-btn app-btn-secondary" href="{% url 'creator:edit' kind activity.pk %}">Return to editor</a>
+    {% else %}
+      <p>This permanently removes the activity and all of its builder content. This cannot be undone.</p>
+      <form method="post">
+        {% csrf_token %}
+        <div class="creator-form-actions">
+          <button class="app-btn app-btn-secondary" type="submit">Yes, delete activity</button>
+          <a class="app-btn app-btn-primary" href="{% url 'creator:edit' kind activity.pk %}">Cancel</a>
+        </div>
+      </form>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

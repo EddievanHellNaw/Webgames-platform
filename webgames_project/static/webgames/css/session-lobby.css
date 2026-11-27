@@ -1,0 +1,275 @@
+/*
+ * Shared session lobby structure for the non-Fantasy games.
+ * Fantasy Roles keeps its existing fantasy-theme.css. Each palette below
+ * changes presentation only; the lobby's markup and controls remain shared.
+ */
+.game-lobby {
+  --lobby-accent: #7dc8d2;
+  --lobby-accent-rgb: 125, 200, 210;
+  --lobby-text: #f3f7f8;
+  --lobby-muted: #b9c8d1;
+  --lobby-top: #172c38;
+  --lobby-bottom: #0a1722;
+  --lobby-panel: #152632;
+  --lobby-border: rgba(125, 200, 210, 0.36);
+  display: grid;
+  gap: 1rem;
+  color: var(--lobby-text);
+}
+
+.game-lobby--role_play {
+  --lobby-accent: #89b5ff;
+  --lobby-accent-rgb: 137, 181, 255;
+  --lobby-text: #f3f6ff;
+  --lobby-muted: #b9c5df;
+  --lobby-top: #17253e;
+  --lobby-bottom: #0b1427;
+  --lobby-panel: #17243b;
+  --lobby-border: rgba(137, 181, 255, 0.38);
+}
+
+.game-lobby--choose_adventure {
+  --lobby-accent: #62b8c7;
+  --lobby-accent-rgb: 98, 184, 199;
+  --lobby-text: #e8e0cb;
+  --lobby-muted: #bfb8a6;
+  --lobby-top: #243749;
+  --lobby-bottom: #101724;
+  --lobby-panel: #1a2a3b;
+  --lobby-border: rgba(232, 224, 203, 0.24);
+}
+
+.game-lobby--treasure_hunt {
+  --lobby-accent: #e9b873;
+  --lobby-accent-rgb: 233, 184, 115;
+  --lobby-text: #f7f1e8;
+  --lobby-muted: #bfcbd2;
+  --lobby-top: #283640;
+  --lobby-bottom: #101c2a;
+  --lobby-panel: #1c2b37;
+  --lobby-border: rgba(233, 184, 115, 0.4);
+}
+
+.game-lobby .fr-lobby-hero,
+.game-lobby .fr-panel {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--lobby-border);
+  border-radius: 24px;
+  background: linear-gradient(145deg, var(--lobby-top), var(--lobby-bottom));
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
+}
+
+.game-lobby .fr-lobby-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: center;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  background:
+    radial-gradient(circle at 86% 12%, rgba(var(--lobby-accent-rgb), 0.22), transparent 19rem),
+    linear-gradient(145deg, var(--lobby-top), var(--lobby-bottom));
+}
+
+.game-lobby .fr-lobby-hero::before,
+.game-lobby .fr-panel::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(var(--lobby-accent-rgb), 0.14);
+  border-radius: 17px;
+  pointer-events: none;
+}
+
+.game-lobby .fr-lobby-hero > *,
+.game-lobby .fr-panel > * {
+  position: relative;
+}
+
+.game-lobby .fr-lobby-hero h1 {
+  margin: 0.3rem 0 0.7rem;
+  font-size: clamp(2rem, 6vw, 3.8rem);
+  line-height: 1.06;
+  letter-spacing: 0.025em;
+  overflow-wrap: anywhere;
+}
+
+.game-lobby--role_play .fr-lobby-hero h1 { font-family: Georgia, serif; }
+.game-lobby--choose_adventure .fr-lobby-hero h1 { text-transform: uppercase; letter-spacing: 0.07em; }
+.game-lobby--treasure_hunt .fr-lobby-hero h1 { font-family: Georgia, serif; font-weight: 600; }
+
+.game-lobby .fr-lobby-hero p,
+.game-lobby .fr-muted-text,
+.game-lobby .session-participant-copy small {
+  color: var(--lobby-muted);
+}
+
+.game-lobby .fr-kicker {
+  color: var(--lobby-accent);
+}
+
+.game-lobby .fr-lobby-code-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.45rem;
+  min-height: 140px;
+  padding: 1rem;
+  border: 1px solid var(--lobby-border);
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.22);
+  text-align: center;
+  box-shadow: inset 0 0 28px rgba(var(--lobby-accent-rgb), 0.07);
+}
+
+.game-lobby .fr-lobby-code-card strong {
+  color: var(--lobby-accent);
+  font-size: clamp(2rem, 7vw, 3.4rem);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.game-lobby .fr-status-row,
+.game-lobby .fr-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.game-lobby .fr-status-row { margin-top: 1.1rem; }
+
+.game-lobby .fr-status-pill,
+.game-lobby .session-count-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--lobby-border);
+  border-radius: 999px;
+  padding: 0.38rem 0.72rem;
+  color: var(--lobby-accent);
+  background: rgba(var(--lobby-accent-rgb), 0.09);
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.game-lobby .fr-lobby-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.game-lobby .fr-panel { padding: clamp(1rem, 3vw, 1.5rem); }
+.game-lobby .fr-panel-heading strong { font-size: 1.15rem; }
+
+.game-lobby .fr-qr-wrap {
+  display: grid;
+  place-items: center;
+  margin: 1rem 0;
+}
+
+.game-lobby .fr-qr-wrap img,
+.game-lobby .fr-qr-placeholder {
+  display: block;
+  width: min(260px, 100%);
+  aspect-ratio: 1;
+  border-radius: 16px;
+  padding: 0.65rem;
+  background: #fff;
+}
+
+.game-lobby .fr-qr-placeholder {
+  display: grid;
+  place-items: center;
+  color: #15202c;
+  font-size: 2rem;
+  font-weight: 900;
+}
+
+.game-lobby .fr-lobby-link {
+  padding: 0.8rem;
+  border: 1px solid var(--lobby-border);
+  border-radius: 12px;
+  color: var(--lobby-accent);
+  background: rgba(0, 0, 0, 0.16);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.game-lobby .session-participant {
+  border-color: var(--lobby-border);
+  background: rgba(var(--lobby-accent-rgb), 0.06);
+}
+
+.game-lobby .session-participant-mark {
+  border-color: var(--lobby-border);
+  color: var(--lobby-accent);
+  background: rgba(var(--lobby-accent-rgb), 0.12);
+}
+
+.game-lobby .fr-lobby-actions .fr-button-row { margin-top: 1rem; }
+
+.game-lobby .fr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--lobby-border);
+  border-radius: 999px;
+  color: var(--lobby-text);
+  background: rgba(var(--lobby-accent-rgb), 0.12);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.game-lobby .fr-btn-primary {
+  color: #0b1720;
+  background: var(--lobby-accent);
+}
+
+.game-lobby .fr-btn:hover { transform: translateY(-1px); background: rgba(var(--lobby-accent-rgb), 0.25); }
+.game-lobby .fr-btn-primary:hover { background: var(--lobby-accent); filter: brightness(1.12); }
+.game-lobby .fr-btn:focus-visible { outline: 3px solid var(--lobby-accent); outline-offset: 3px; }
+
+.game-lobby .rp-lobby-situation,
+.game-lobby .cya-lobby-story {
+  margin: 0.8rem 0;
+  padding: 0.85rem;
+  border: 1px solid var(--lobby-border);
+  border-radius: 14px;
+  background: rgba(var(--lobby-accent-rgb), 0.07);
+}
+
+.game-lobby .rp-lobby-situation strong,
+.game-lobby .cya-lobby-story strong { display: block; margin-top: 0.25rem; }
+
+.game-lobby .rp-lobby-label,
+.game-lobby .rp-lobby-situation small {
+  display: block;
+  color: var(--lobby-accent);
+  font-size: 0.8rem;
+}
+
+.game-lobby .cya-lobby-story-cover {
+  width: min(180px, 100%);
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+}
+
+@media (min-width: 820px) {
+  .game-lobby .fr-lobby-hero { grid-template-columns: minmax(0, 1fr) minmax(250px, 330px); }
+  .game-lobby .fr-lobby-grid { grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.15fr); }
+}
+
+@media (max-width: 560px) {
+  .game-lobby .fr-lobby-actions .fr-button-row { display: grid; }
+  .game-lobby .fr-lobby-actions .fr-btn,
+  .game-lobby .fr-lobby-actions form { width: 100%; }
+  .game-lobby .fr-lobby-code-card { min-height: 110px; }
+}

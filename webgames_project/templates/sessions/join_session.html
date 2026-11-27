@@ -7,19 +7,11 @@
 <section class="session-shell session-join-page">
   <header class="session-hero session-hero-compact">
     <div class="session-hero-copy">
-      {% if rejoin_only %}
-        <span class="session-kicker">Return to Activity</span>
-        <h1>Rejoin the Game</h1>
-        <p class="session-lead">
-          This session is already active. Enter the same Student ID you used before.
-        </p>
-      {% else %}
         <span class="session-kicker">Student Access</span>
         <h1>Join the Game</h1>
         <p class="session-lead">
           You are joining <strong>{{ session.title }}</strong>.
         </p>
-      {% endif %}
 
       <div class="session-chip-row">
         <span class="session-chip">{{ session.game_template.title }}</span>
@@ -32,14 +24,15 @@
   </header>
 
   <div class="session-join-grid">
+    <div class="session-join-main">
     <article class="session-panel session-form-card">
       <div class="session-panel-heading">
         <div>
           <span class="session-kicker">
-            {% if rejoin_only %}Return to Activity{% else %}Your Information{% endif %}
+            Your Information
           </span>
           <h2>
-            {% if rejoin_only %}Rejoin Session{% else %}Ready to Play?{% endif %}
+            Ready to Play?
           </h2>
         </div>
       </div>
@@ -54,28 +47,6 @@
         <form method="post" class="session-form">
           {% csrf_token %}
 
-          {% if rejoin_only %}
-            <p class="session-muted">
-              Use the same Student ID you entered when you first joined.
-            </p>
-
-            <div class="session-field">
-              <label for="student_id">Student ID</label>
-              <input
-                type="text"
-                id="student_id"
-                name="student_id"
-                placeholder="Enter your Student ID"
-                inputmode="numeric"
-                autocomplete="off"
-                required
-              >
-            </div>
-
-            <button class="session-btn session-btn-primary session-btn-wide" type="submit">
-              Rejoin Activity
-            </button>
-          {% else %}
             <div class="session-field">
               <label for="display_name">Your name</label>
               <input
@@ -98,36 +69,47 @@
                 inputmode="numeric"
               >
               <small>
-                Your Student ID lets you return to the same activity if you disconnect.
+                Optional. Your Student ID helps your teacher identify you; use the same browser to return to your activity.
               </small>
             </div>
 
             <button class="session-btn session-btn-primary session-btn-wide" type="submit">
               Join Session
             </button>
-          {% endif %}
         </form>
       {% else %}
         <p class="session-muted">
-          This session is no longer available.
+          {% if session.status == "ENDED" %}This session has ended.{% else %}New students cannot join right now. Returning students can use the recovery form below.{% endif %}
         </p>
       {% endif %}
     </article>
+
+    {% if session.status != "ENDED" %}
+      <article class="session-panel session-form-card">
+        <span class="session-kicker">Lost your browser session?</span>
+        <h2>Recover your place</h2>
+        <p class="session-muted">Ask your teacher for a temporary recovery code. A Student ID alone cannot restore your progress.</p>
+        <form method="post" class="session-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="recover">
+          <div class="session-field">
+            <label for="recovery_code">Recovery code</label>
+            <input type="text" id="recovery_code" name="recovery_code" autocomplete="off" required>
+          </div>
+          <button class="session-btn session-btn-primary session-btn-wide" type="submit">Return to my game</button>
+        </form>
+      </article>
+    {% endif %}
+    </div>
 
     <aside class="session-panel session-join-info-card">
       <div class="session-join-emblem" aria-hidden="true">◆</div>
       <span class="session-kicker">Session Code</span>
       <strong class="session-big-code">{{ session.join_code }}</strong>
 
-      {% if rejoin_only %}
         <p class="session-muted">
-          You will return to the same role, team, character, or activity state assigned earlier.
+          New students join the waiting room before the game starts. Returning students can reopen this link in the same browser.
         </p>
-      {% else %}
-        <p class="session-muted">
-          After joining, stay on the waiting screen. The activity will open automatically when your teacher starts it.
-        </p>
-      {% endif %}
     </aside>
   </div>
 </section>

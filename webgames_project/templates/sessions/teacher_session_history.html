@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Session history · Webgames{% endblock %}
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'webgames/css/session-reports.css' %}">{% endblock %}
+{% block content %}
+<section class="sr-page">
+  <header class="sr-hero">
+    <span class="app-kicker">Teacher workspace</span>
+    <h1>Session history</h1>
+    <p>Revisit your classes, including sessions that have ended. Reports and CSV downloads remain available.</p>
+  </header>
+  {% if active_count %}
+  <section class="sr-panel sr-bulk-actions" aria-labelledby="end-all-heading">
+    <h2 id="end-all-heading">End active sessions</h2>
+    <p>You have {{ active_count }} active session{{ active_count|pluralize }} across all games. This will end only your active sessions; lobby sessions and other teachers' sessions will stay open. Reports and student work will remain available.</p>
+    <form method="post" action="{% url 'sessions:teacher_end_all_sessions' %}" onsubmit="return confirm('End all {{ active_count }} of your active sessions? Students will no longer be able to play in them.');">
+      {% csrf_token %}
+      <button class="app-btn app-btn-secondary" type="submit">End all my active sessions</button>
+    </form>
+  </section>
+  {% endif %}
+  <div class="sr-list">
+    {% for session in sessions %}
+    <article class="sr-session-card">
+      <div><span class="sr-badge">{{ session.get_status_display }}</span>
+        <h2>{{ session.title }}</h2>
+        <p>{{ session.game_template.title }} · {{ session.student_count }} student{{ session.student_count|pluralize }} · Started {{ session.started_at|default:session.created_at|date:'M j, Y' }}</p>
+      </div>
+      <a class="app-btn app-btn-primary" href="{% url 'sessions:teacher_session_report' session.join_code %}">View report</a>
+    </article>
+    {% empty %}
+    <div class="sr-empty">No sessions yet. Start a game from the dashboard to see it here.</div>
+    {% endfor %}
+  </div>
+  {% if sessions.has_other_pages %}
+  <nav class="sr-pagination" aria-label="Session history pages">
+    {% if sessions.has_previous %}<a class="app-btn app-btn-secondary" href="?page={{ sessions.previous_page_number }}">Previous</a>{% endif %}
+    <span>Page {{ sessions.number }} of {{ sessions.paginator.num_pages }}</span>
+    {% if sessions.has_next %}<a class="app-btn app-btn-secondary" href="?page={{ sessions.next_page_number }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Guest recovery · {{ session.title }}{% endblock %}
+{% block content %}
+<section class="session-shell session-join-page">
+  <header class="session-hero session-hero-compact">
+    <span class="session-kicker">Teacher Access</span>
+    <h1>Guest recovery</h1>
+    <p class="session-lead">Select the student who lost access. Their new code works for 15 minutes and restores their existing progress.</p>
+  </header>
+  <article class="session-panel session-form-card">
+    <h2>{{ session.title }}</h2>
+    {% if session.status == "ENDED" %}
+      <p>This session has ended. Recovery is unavailable.</p>
+    {% else %}
+      {% for participant in participants %}
+        <form method="post" action="{% url 'sessions:teacher_recovery_code' session.join_code participant.pk %}" class="session-form">
+          {% csrf_token %}
+          <span>{{ participant.display_name }}{% if participant.student_id %} · ID {{ participant.student_id }}{% endif %}</span>
+          <button type="submit" class="session-btn session-btn-primary">Generate recovery code</button>
+        </form>
+      {% empty %}
+        <p>No students have joined yet.</p>
+      {% endfor %}
+    {% endif %}
+  </article>
+</section>
+{% endblock %}

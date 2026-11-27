@@ -29,11 +29,12 @@ class RoleCardInline(admin.TabularInline):
 class RolePlaySituationAdmin(admin.ModelAdmin):
     list_display = (
         "title",
+        "created_by",
         "language_target",
         "is_active",
     )
 
-    list_filter = ("is_active",)
+    list_filter = ("is_active", "created_by")
 
     search_fields = (
         "title",

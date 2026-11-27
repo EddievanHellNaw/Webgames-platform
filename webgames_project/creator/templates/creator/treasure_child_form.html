@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'creator/css/creator.css' %}">{% endblock %}
+{% block title %}{% if item %}Edit{% else %}Add{% endif %} {{ item_label }} · Creator Studio{% endblock %}
+
+{% block content %}
+<section class="creator-dashboard">
+  <header class="creator-hero">
+    <a class="creator-back-link" href="{% if exhibit %}{% url 'creator:exhibit_edit' exhibition.pk exhibit.pk %}{% else %}{% url 'creator:edit' 'treasure-hunt' exhibition.pk %}{% endif %}">← {% if exhibit %}{{ exhibit.title }}{% else %}{{ exhibition.title }}{% endif %}</a>
+    <span class="app-kicker">Treasure Hunt Builder</span>
+    <h1>{% if item %}Edit{% else %}Add{% endif %} {{ item_label|lower }}</h1>
+    <p>{% if legacy_exhibit %}This exhibit has older job-style fields. You can still edit them here and add flexible sections below.{% elif item_label == 'Exhibit' %}Create a discovery point for any topic. After saving, add sections with your own headings and content.{% elif exhibit %}Give this part of the exhibit its own heading. Choose a paragraph or a bullet list.{% else %}Ask something students can answer from their investigation.{% endif %}</p>
+  </header>
+  <section class="app-panel creator-editor-panel">
+    <form method="post" class="creator-details-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="creator-form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="creator-field{% if field.field.widget.input_type == 'checkbox' %} creator-checkbox-field{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<div class="creator-form-errors">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <div class="creator-form-actions">
+        <button class="app-btn app-btn-primary" type="submit">Save {{ item_label|lower }}</button>
+        <a class="app-btn app-btn-secondary" href="{% if exhibit %}{% url 'creator:exhibit_edit' exhibition.pk exhibit.pk %}{% else %}{% url 'creator:edit' 'treasure-hunt' exhibition.pk %}{% endif %}">Cancel</a>
+      </div>
+    </form>
+  </section>
+  {% if item_label == 'Exhibit' and item %}
+  <section class="app-panel creator-editor-panel" aria-labelledby="sections-heading">
+    <div class="creator-section-heading">
+      <div><span class="app-kicker">Flexible content</span><h2 id="sections-heading">Exhibit sections</h2></div>
+      <a class="app-btn app-btn-primary" href="{% url 'creator:exhibit_section_create' exhibition.pk item.pk %}">Add section</a>
+    </div>
+    <p class="app-muted-text">Use any headings that fit this activity: Symptoms, Evidence, What happened, Clues, or something else. Sections appear in position order.</p>
+    <div class="creator-role-list">
+      {% for section in sections %}
+        <article class="creator-role-item">
+          <div><strong>{{ section.heading }}</strong><small>Position {{ section.position }} · {{ section.get_display_style_display }}</small></div>
+          <div class="creator-form-actions">
+            <a class="app-btn app-btn-secondary" href="{% url 'creator:exhibit_section_edit' exhibition.pk item.pk section.pk %}">Edit</a>
+            <form method="post" action="{% url 'creator:exhibit_section_remove' exhibition.pk item.pk section.pk %}" onsubmit="return confirm('Remove this section?');">
+              {% csrf_token %}<button class="app-btn app-btn-secondary" type="submit">Remove</button>
+            </form>
+          </div>
+        </article>
+      {% empty %}<p class="app-muted-text">No sections yet. Add one to share the exhibit's clues or information.</p>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</section>
+{% endblock %}

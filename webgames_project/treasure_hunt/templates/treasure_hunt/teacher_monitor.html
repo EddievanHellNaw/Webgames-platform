@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Treasure Hunt · Teacher Monitor{% endblock %}
+{% block game_theme_css %}
+<link rel="stylesheet" href="{% static 'treasure_hunt/css/treasure_hunt.css' %}">
+{% endblock %}
+{% block content %}
+<main class="th-shell th-teacher">
+  <header class="th-hero th-hero-compact">
+    <p class="th-eyebrow">Teacher / Live Investigation</p>
+    <h1>{{ run.exhibition.title }}</h1>
+    <p>Session code: <strong>{{ session.join_code }}</strong> · {{ session.get_status_display }}</p>
+    <div class="th-monitor-actions">
+      <a class="th-action th-action-muted" href="{% url 'sessions:teacher_session_report' session.join_code %}">Session analytics</a>
+      <a class="th-action th-action-muted" href="{% url 'sessions:teacher_recovery' session.join_code %}">Help a student rejoin</a>
+      <a class="th-action th-action-muted" href="{% url 'games:teacher_dashboard' %}">Teacher dashboard</a>
+      <a class="th-action" href="{% url 'treasure_hunt:export_reports' session.join_code %}">Export answers (CSV)</a>
+      <a class="th-action th-action-muted" href="{% url 'treasure_hunt:teacher_monitor' session.join_code %}">Refresh</a>
+    </div>
+  </header>
+  <div class="th-kpi-grid" aria-label="Session progress">
+    <div class="th-stat"><strong>{{ participant_count }}</strong><span>Students joined</span></div>
+    <div class="th-stat"><strong>{{ submitted_count }}</strong><span>Submitted reports</span></div>
+    <div class="th-stat"><strong>{{ question_count }}</strong><span>Questions per report</span></div>
+  </div>
+  <section class="th-roster" aria-labelledby="th-roster-heading">
+    <div class="th-section-heading"><h2 id="th-roster-heading">Student investigations</h2><span>Open a student to see their writing</span></div>
+    {% for row in roster %}
+    <details class="th-student-row">
+      <summary>
+        <span><strong>{{ row.participant.display_name }}</strong><small>{{ row.done }}/{{ question_count }} answered</small></span>
+        {% if row.report.submitted_at %}<span class="th-status th-status-done">Submitted</span>
+        {% elif row.report %}<span class="th-status">Draft</span>
+        {% else %}<span class="th-status">Not started</span>{% endif %}
+      </summary>
+      <div class="th-student-answers">
+        {% for item in row.items %}
+        <section class="th-student-answer"><h3>{{ forloop.counter }}. {{ item.prompt }}</h3><p>{{ item.answer|default:"No answer yet"|linebreaksbr }}</p></section>
+        {% endfor %}
+      </div>
+    </details>
+    {% empty %}<p class="th-muted">No students have joined this session yet.</p>{% endfor %}
+  </section>
+</main>
+{% endblock %}

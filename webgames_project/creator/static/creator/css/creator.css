@@ -177,6 +177,11 @@
         0.45rem;
 }
 
+.creator-game-card-body h3 {
+    margin: 0.4rem 0 0.45rem;
+    font-size: 1.25rem;
+}
+
 
 .creator-game-card-body p {
     margin: 0;
@@ -297,6 +302,49 @@
         rgba(243, 196, 91, 0.06);
 
     font-size: 1.5rem;
+}
+
+/* Owned activity library and the first-stage details editor. */
+.creator-builder-note { margin: 1rem 0 0; line-height: 1.5; }
+.creator-library-grid { display: grid; gap: 1rem; margin-top: 1rem; }
+.creator-library-group { min-width: 0; border: 1px solid var(--app-border); border-radius: 18px; padding: 1rem; background: rgba(255,255,255,.025); }
+.creator-library-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.creator-library-heading h3 { margin: 0 0 .75rem; }
+.creator-library-heading a,.creator-back-link { color: #a9ccff; text-decoration: underline; text-underline-offset: .2em; }
+.creator-library-item { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-top: 1px solid var(--app-border); }
+.creator-library-item strong { display: block; overflow-wrap: anywhere; }
+.creator-library-item small { display: block; margin-top: .2rem; color: var(--app-muted); }
+.creator-library-empty { margin: .25rem 0 0; }
+.creator-back-link { display: inline-block; margin-bottom: 1rem; }
+.creator-editor-panel { max-width: 780px; }
+.creator-draft-notice { padding: .85rem 1rem; border: 1px solid rgba(243,196,91,.34); border-radius: 12px; color: #ffe3ad; background: rgba(243,196,91,.08); }
+.creator-details-form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.creator-field { display: grid; gap: .4rem; }
+.creator-field label { font-weight: 750; }
+.creator-field input,.creator-field select,.creator-field textarea { width: 100%; min-width: 0; padding: .72rem .85rem; border: 1px solid var(--app-border-strong); border-radius: 11px; color: var(--app-text); background: #101b2b; font: inherit; }
+.creator-field textarea { min-height: 110px; resize: vertical; }
+.creator-field small { color: var(--app-muted); }
+.creator-field :is(input,select,textarea):focus-visible { outline: 3px solid #82b4ff; outline-offset: 2px; }
+.creator-form-errors { color: #ffacb5; }
+.creator-form-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.creator-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.creator-section-heading h2 { margin: .25rem 0; }
+.creator-role-list { display: grid; margin-top: 1rem; }
+.creator-role-item { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem 0; border-top: 1px solid var(--app-border); }
+.creator-role-item strong,.creator-role-item small { display: block; }
+.creator-role-item small { margin-top: .25rem; color: var(--app-muted); }
+.creator-checklist { margin: .5rem 0 1.25rem; padding-left: 1.4rem; color: #ffe3ad; }
+.creator-checklist li + li { margin-top: .4rem; }
+.creator-field.creator-checkbox-field { grid-template-columns: auto 1fr; align-items: center; }
+.creator-field.creator-checkbox-field label { grid-column: 2; grid-row: 1; }
+.creator-field.creator-checkbox-field input { grid-column: 1; grid-row: 1; width: 1.2rem; height: 1.2rem; }
+.creator-field.creator-checkbox-field small,.creator-field.creator-checkbox-field .creator-form-errors { grid-column: 1 / -1; }
+.creator-form-actions button:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 560px) {
+    .creator-library-item { align-items: stretch; flex-direction: column; }
+    .creator-role-item { align-items: stretch; flex-direction: column; }
+    .creator-form-actions > * { width: 100%; }
 }
 
 

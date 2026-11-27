@@ -1,78 +1,130 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Session Lobby · {{ session.title }}{% endblock %}
+{% block game_theme_css %}
+  {% if session.game_template.code == "FANTASY_ROLES" %}
+    <link rel="stylesheet" href="{% static 'fantasy_roles/css/fantasy-theme.css' %}">
+  {% else %}
+    <link rel="stylesheet" href="{% static 'webgames/css/session-lobby.css' %}">
+  {% endif %}
+{% endblock %}
+{% block title %}Lobby · {{ session.title }}{% endblock %}
 
 {% block content %}
-<section class="session-shell session-lobby-page">
-  <header class="session-hero">
-    <div class="session-hero-copy">
-      <span class="session-kicker">Session Lobby</span>
-      <h1>{{ session.title }}</h1>
+<section class="fr-lobby-page{% if session.game_template.code != 'FANTASY_ROLES' %} game-lobby game-lobby--{{ session.game_template.code|lower }}{% endif %}">
+  <section class="fr-lobby-hero">
+    <div>
+      <span class="fr-kicker">Session Lobby</span>
 
+      <h1>{{ session.title }}</h1>
       {% if roleplay_run %}
-        <p class="session-lead">
-          {{ roleplay_run.situation.title }}
-          {% if roleplay_run.situation.summary %}
-            · {{ roleplay_run.situation.summary }}
-          {% endif %}
-        </p>
-      {% elif adventure_run %}
-        <p class="session-lead">
-          {{ adventure_run.story.title }}
-          {% if adventure_run.story.grammar_focus %}
-            · {{ adventure_run.story.grammar_focus }}
-          {% endif %}
-        </p>
-      {% else %}
-        <p class="session-lead">
-          Share the QR code, wait for students to join, then start the activity.
-        </p>
+
+        <div class="rp-lobby-situation">
+
+            <span class="rp-lobby-label">
+                Selected Situation
+            </span>
+
+            <strong>
+                {{ roleplay_run.situation.title }}
+            </strong>
+            <small>{{ roleplay_run.situation.total_role_slots }} available roles</small>
+
+            {% if roleplay_run.situation.summary %}
+
+                <p>
+                    {{ roleplay_run.situation.summary }}
+                </p>
+
+            {% endif %}
+
+        </div>
+
       {% endif %}
 
-      <div class="session-chip-row">
-        <span class="session-chip">{{ session.game_template.title }}</span>
-        <span class="session-chip session-chip-status session-chip-status-{{ session.status|lower }}">
-          {{ session.get_status_display }}
+      {% if adventure_run %}
+        <div class="cya-lobby-story">
+          {% if adventure_run.story.cover_image %}
+            <div class="cya-lobby-story-cover">
+              <img src="{{ adventure_run.story.cover_image.url }}" alt="{{ adventure_run.story.title }} cover">
+            </div>
+          {% endif %}
+          <span class="fr-kicker">Selected Adventure</span>
+          <strong>{{ adventure_run.story.title }}</strong>
+          {% if adventure_run.story.grammar_focus %}
+            <p>{{ adventure_run.story.grammar_focus }}</p>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {% if treasure_run %}
+        <div class="cya-lobby-story">
+          <span class="fr-kicker">Selected Exhibition</span>
+          <strong>{{ treasure_run.exhibition.title }}</strong>
+          <p>{{ treasure_run.exhibition.subtitle }}</p>
+        </div>
+      {% endif %}
+
+      <p>
+        Prepare the session, share the join code, and wait for students to enter
+        the game.
+      </p>
+
+      <div class="fr-status-row">
+        <span class="fr-status-pill">
+          {{ session.game_template.title }}
+        </span>
+
+        <span class="fr-status-pill">
+          Status: {{ session.get_status_display }}
         </span>
       </div>
     </div>
 
-    <div class="session-code-card" aria-label="Session join code">
-      <span class="session-kicker">Join Code</span>
+    <div class="fr-lobby-code-card">
+      <span class="fr-kicker">Join Code</span>
       <strong>{{ session.join_code }}</strong>
     </div>
-  </header>
+  </section>
 
-  <div class="session-lobby-grid">
-    <article class="session-panel session-access-card">
-      <div class="session-panel-heading">
-        <div>
-          <span class="session-kicker">Student Access</span>
-          <h2>Scan to Join</h2>
-        </div>
+  <section class="fr-lobby-grid">
+    <article class="fr-panel fr-join-panel">
+      <div class="fr-panel-heading">
+        <span class="fr-kicker">Student Access</span>
+        <strong>Join the Game</strong>
       </div>
 
-      <div class="session-qr-frame">
-        <img
-          src="{% url 'sessions:session_qr_code' session.join_code %}"
-          alt="QR code to join {{ session.title }}"
-        >
+      <div class="fr-qr-wrap">
+        {% if qr_image %}
+          <img src="{{ qr_image }}" alt="Join QR code">
+        {% elif qr_code_image %}
+          <img src="{{ qr_code_image }}" alt="Join QR code">
+        {% elif qr_code %}
+          <img src="{{ qr_code }}" alt="Join QR code">
+        {% else %}
+          <div class="fr-qr-placeholder">
+            QR
+          </div>
+        {% endif %}
       </div>
-
-      <p class="session-muted session-centered">
-        Students can scan the QR code or use the session code above.
-      </p>
 
       {% if join_url %}
-        <div class="session-link-box" title="{{ join_url }}">
+        <p class="fr-muted-text">
+          Students can scan the QR code or open:
+        </p>
+
+        <p class="fr-lobby-link">
           {{ join_url }}
-        </div>
+        </p>
+      {% else %}
+        <p class="fr-muted-text">
+          Students can join using the code above.
+        </p>
       {% endif %}
     </article>
 
     <article
-      class="session-panel session-participant-panel"
+      class="fr-panel fr-participant-panel"
       id="lobby-participants"
       hx-get="{% url 'sessions:teacher_lobby_participants' session.join_code %}"
       hx-trigger="load, every 2s"
@@ -80,75 +132,68 @@
     >
       {% include "sessions/partials/_lobby_participants.html" %}
     </article>
-  </div>
+  </section>
 
-  <section class="session-panel session-control-panel">
-    <div class="session-panel-heading">
-      <div>
-        <span class="session-kicker">Teacher Controls</span>
-        <h2>Control the Session</h2>
-      </div>
+  <section class="fr-panel fr-lobby-actions">
+    <div class="fr-panel-heading">
+      <span class="fr-kicker">Teacher Actions</span>
+      <strong>Control the Session</strong>
     </div>
 
-    {% if roleplay_run %}
-      <div class="session-context-card">
-        <span class="session-kicker">Selected Situation</span>
-        <strong>{{ roleplay_run.situation.title }}</strong>
-        <small>{{ roleplay_run.situation.total_role_slots }} role slots available</small>
-      </div>
-    {% endif %}
-
-    {% if adventure_run %}
-      <div class="session-context-card session-context-card-story">
-        {% if adventure_run.story.cover_image %}
-          <img
-            src="{{ adventure_run.story.cover_image.url }}"
-            alt="{{ adventure_run.story.title }} cover"
-          >
-        {% endif %}
-
-        <div>
-          <span class="session-kicker">Selected Adventure</span>
-          <strong>{{ adventure_run.story.title }}</strong>
-          {% if adventure_run.story.grammar_focus %}
-            <small>{{ adventure_run.story.grammar_focus }}</small>
-          {% endif %}
-        </div>
-      </div>
-    {% endif %}
-
-    <div class="session-button-row">
+    <div class="fr-button-row">
+      <a class="fr-btn fr-btn-secondary" href="{% url 'sessions:teacher_session_report' session.join_code %}">View session report</a>
+      <a class="fr-btn fr-btn-secondary" href="{% url 'sessions:teacher_recovery' session.join_code %}">Help a student rejoin</a>
       {% if session.status == "LOBBY" %}
         <form method="post" action="{% url 'sessions:start_session' session.join_code %}">
           {% csrf_token %}
-          <button class="session-btn session-btn-primary" type="submit">
+          <button class="fr-btn fr-btn-primary" type="submit">
             Start Session
           </button>
         </form>
       {% else %}
-        <span class="session-chip session-chip-status session-chip-status-active">
+        <span class="fr-status-pill">
           Session already started
         </span>
       {% endif %}
-
+       {% if session.game_template.code == "TREASURE_HUNT" %}
+         <a class="fr-btn fr-btn-secondary" href="{% url 'treasure_hunt:teacher_monitor' session.join_code %}">
+           View Student Reports
+         </a>
+       {% endif %}
       {% if session.game_template.code == "FANTASY_ROLES" %}
-        <a class="session-btn" href="{% url 'fantasy_roles:teacher_character_list' session.join_code %}">
+        <a
+          class="fr-btn fr-btn-secondary"
+          href="{% url 'fantasy_roles:teacher_character_list' session.join_code %}"
+        >
           View Characters
         </a>
-        <a class="session-btn" href="{% url 'fantasy_roles:teacher_party_setup' session.join_code %}">
+
+        <a
+          class="fr-btn fr-btn-secondary"
+          href="{% url 'fantasy_roles:teacher_party_setup' session.join_code %}"
+        >
           Manage Parties
         </a>
-        <a class="session-btn" href="{% url 'fantasy_roles:teacher_dungeon_setup' session.join_code %}">
+
+        <a
+          class="fr-btn fr-btn-secondary"
+          href="{% url 'fantasy_roles:teacher_dungeon_setup' session.join_code %}"
+        >
           Monitor Dungeons
         </a>
       {% endif %}
 
       {% if session.game_template.code == "CHOOSE_ADVENTURE" %}
-        <a class="session-btn" href="{% url 'choose_adventure:teacher_team_setup' session.join_code %}">
-          Configure Teams
-        </a>
-      {% endif %}
+  <a
+    class="fr-btn fr-btn-secondary"
+    href="{% url 'choose_adventure:teacher_team_setup' session.join_code %}"
+  >
+    Configure Teams
+  </a>
+{% endif %}
     </div>
   </section>
 </section>
 {% endblock %}
+
+

@@ -62,6 +62,8 @@
     </div>
 
     <div class="fr-button-row">
+      <a class="fr-btn" href="{% url 'sessions:teacher_session_report' session.join_code %}">Session analytics</a>
+      <a class="fr-btn" href="{% url 'fantasy_roles:export_reports' session.join_code %}">Export student work (CSV)</a>
       <a
         class="fr-btn"
         href="{% url 'fantasy_roles:teacher_party_setup' session.join_code %}"

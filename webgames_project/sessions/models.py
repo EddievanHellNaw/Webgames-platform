@@ -59,6 +59,7 @@ class Participant(models.Model):
     joined_at = models.DateTimeField(auto_now_add=True)
 
     is_ready = models.BooleanField(default=False)
+    recovery_nonce = models.UUIDField(default=uuid.uuid4, editable=False)
 
     class Meta:
         constraints = [

@@ -333,6 +333,9 @@
 <div class="rpm-page">
 
     <main class="rpm-container">
+        <a href="{% url 'sessions:teacher_session_report' session.join_code %}">Session analytics</a>
+        <a href="{% url 'sessions:teacher_recovery' session.join_code %}">Help a student rejoin</a>
+        <a href="{% url 'roleplay:export_reports' session.join_code %}">Export student work (CSV)</a>
 
 
         <header class="rpm-header">

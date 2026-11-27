@@ -12,6 +12,7 @@ from sessions.models import (
     GameSession,
     Participant,
 )
+from sessions.reporting import report_csv, write_report_row
 
 from .models import (
     RoleAssignment,
@@ -486,6 +487,44 @@ def teacher_monitor(request, join_code):
 
 
 # ============================================================
+@login_required
+def export_reports(request, join_code):
+    """One row per student/record field, including drafts and unstarted students."""
+    run = get_object_or_404(
+        RolePlayRun.objects.select_related("game_session"),
+        game_session__join_code=join_code,
+        game_session__teacher=request.user,
+    )
+    response, writer = report_csv("role_play", join_code, [
+        "Student", "Round", "Role", "Record", "Status", "Field", "Answer", "Teacher feedback",
+    ])
+    assignments = list(
+        run.assignments.select_related("participant", "role")
+        .prefetch_related("record_submissions__template__fields", "record_submissions__responses")
+        .order_by("round_number", "participant__display_name", "id")
+    )
+    assigned_ids = set()
+    for assignment in assignments:
+        assigned_ids.add(assignment.participant_id)
+        submissions = list(assignment.record_submissions.all())
+        if not submissions:
+            write_report_row(writer, [assignment.participant.display_name, assignment.round_number,
+                                      assignment.role.name, "", "No record", "", "", ""])
+        for submission in submissions:
+            status = "Submitted" if submission.is_submitted else "Draft"
+            answers = {answer.field_id: answer.value for answer in submission.responses.all()}
+            fields = list(submission.template.fields.all())
+            for field in fields or [None]:
+                write_report_row(writer, [
+                    assignment.participant.display_name, assignment.round_number, assignment.role.name,
+                    submission.template.title, status, field.label if field else "",
+                    answers.get(field.pk, "") if field else "", submission.teacher_feedback,
+                ])
+    for participant in run.game_session.participants.exclude(pk__in=assigned_ids).order_by("joined_at"):
+        write_report_row(writer, [participant.display_name, "", "", "", "Not assigned", "", "", ""])
+    return response
+
+
 # Teacher monitor AJAX status
 # ============================================================
 

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'creator/css/creator.css' %}">{% endblock %}
+{% block title %}{% if item %}Edit{% else %}Add{% endif %} {{ item_label }} · Creator Studio{% endblock %}
+
+{% block content %}
+<section class="creator-dashboard">
+  <header class="creator-hero">
+    <a class="creator-back-link" href="{{ back_url }}">← {{ story.title }}</a>
+    <span class="app-kicker">Adventure Builder</span>
+    <h1>{% if item %}Edit{% else %}Add{% endif %} {{ item_label|lower }}</h1>
+    {% if item_label == 'Weight' %}<p>This score starts at zero for each team. Choice cards can optionally add or subtract points; automatic routes can test a minimum or maximum.</p>
+    {% elif item_label == 'Station' %}<p>Choice stations show decision cards. Automatic stations route teams by conditions. Endings must be terminal.</p>
+    {% elif item_label == 'Choice card' %}<p>Choose the next station and any built-in score changes. Custom weight values are optional and can be added after saving this card.</p>
+    {% elif item_label == 'Automatic route' %}<p>Routes are tested from highest priority to lowest. Put conditional routes above an unconditional fallback route.</p>
+    {% elif item_label == 'Route weight condition' %}<p>This route is available only when the selected custom weight meets its minimum and/or maximum.</p>
+    {% endif %}
+  </header>
+  <section class="app-panel creator-editor-panel">
+    <form method="post" enctype="multipart/form-data" class="creator-details-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="creator-form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="creator-field{% if field.field.widget.input_type == 'checkbox' %} creator-checkbox-field{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<div class="creator-form-errors">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <div class="creator-form-actions"><button class="app-btn app-btn-primary" type="submit">Save {{ item_label|lower }}</button>
+        <a class="app-btn app-btn-secondary" href="{{ back_url }}">Back</a></div>
+    </form>
+  </section>
+
+  {% if station and item_label == 'Station' %}
+    {% if station.advance_mode == 'CHOICE' and not station.is_ending %}
+    <section class="app-panel creator-editor-panel">
+      <div class="creator-section-heading"><div><span class="app-kicker">Decision cards</span><h2>Choices</h2></div>
+        <a class="app-btn app-btn-primary" href="{% url 'creator:choice_create' story.pk station.pk %}">Add choice card</a></div>
+      <div class="creator-role-list">{% for option in station.choices.all %}
+        <article class="creator-role-item"><div><strong>{{ option.text }}</strong><small>→ {{ option.next_station.title }} · {% if option.is_active %}Active{% else %}Inactive{% endif %}</small></div>
+          <a class="app-btn app-btn-secondary" href="{% url 'creator:choice_edit' story.pk station.pk option.pk %}">Edit card and weights</a></article>
+      {% empty %}<p class="app-muted-text">No choice cards yet.</p>{% endfor %}</div>
+    </section>
+    {% elif station.advance_mode == 'AUTO' and not station.is_ending %}
+    <section class="app-panel creator-editor-panel">
+      <div class="creator-section-heading"><div><span class="app-kicker">Outcome routing</span><h2>Automatic routes</h2></div>
+        <a class="app-btn app-btn-primary" href="{% url 'creator:route_create' story.pk station.pk %}">Add route</a></div>
+      <p class="app-muted-text">Add conditional routes for scores or flags, then an unconditional fallback at a lower priority.</p>
+      <div class="creator-role-list">{% for path in station.automatic_routes.all %}
+        <article class="creator-role-item"><div><strong>{{ path.label|default:path.target_station.title }}</strong><small>→ {{ path.target_station.title }} · Priority {{ path.priority }}</small></div>
+          <div class="creator-form-actions"><a class="app-btn app-btn-secondary" href="{% url 'creator:route_edit' story.pk station.pk path.pk %}">Edit route</a>
+            <form method="post" action="{% url 'creator:route_remove' story.pk station.pk path.pk %}" onsubmit="return confirm('Remove this route?');">{% csrf_token %}<button class="app-btn app-btn-secondary" type="submit">Remove</button></form></div></article>
+      {% empty %}<p class="app-muted-text">No automatic routes yet.</p>{% endfor %}</div>
+    </section>
+    {% endif %}
+  {% endif %}
+
+  {% if choice and item_label == 'Choice card' %}
+  <section class="app-panel creator-editor-panel">
+    <div class="creator-section-heading"><div><span class="app-kicker">Optional scores</span><h2>Custom weight values</h2></div>
+      <a class="app-btn app-btn-primary" href="{% url 'creator:choice_weight_create' story.pk station.pk choice.pk %}">Assign weight</a></div>
+    <p class="app-muted-text">Each team starts at zero. Positive values increase a score; negative values decrease it. Leave this list empty if the card has no custom effect.</p>
+    <div class="creator-role-list">{% for effect in choice.weight_effects.all %}
+      <article class="creator-role-item"><div><strong>{{ effect.weight.name }}</strong><small>Value {{ effect.value }}</small></div>
+        <div class="creator-form-actions"><a class="app-btn app-btn-secondary" href="{% url 'creator:choice_weight_edit' story.pk station.pk choice.pk effect.pk %}">Edit</a>
+          <form method="post" action="{% url 'creator:choice_weight_remove' story.pk station.pk choice.pk effect.pk %}" onsubmit="return confirm('Remove this weight value?');">{% csrf_token %}<button class="app-btn app-btn-secondary" type="submit">Remove</button></form></div></article>
+    {% empty %}<p class="app-muted-text">This choice does not change custom weights.</p>{% endfor %}</div>
+  </section>
+  {% endif %}
+
+  {% if route and item_label == 'Automatic route' %}
+  <section class="app-panel creator-editor-panel">
+    <div class="creator-section-heading"><div><span class="app-kicker">Optional thresholds</span><h2>Custom weight conditions</h2></div>
+      <a class="app-btn app-btn-primary" href="{% url 'creator:route_weight_create' story.pk station.pk route.pk %}">Add condition</a></div>
+    <p class="app-muted-text">All conditions on this route must match. Leave this list and the route's other conditions empty for a fallback route.</p>
+    <div class="creator-role-list">{% for condition in route.weight_conditions.all %}
+      <article class="creator-role-item"><div><strong>{{ condition.weight.name }}</strong><small>{% if condition.minimum != None %}Minimum {{ condition.minimum }}{% endif %}{% if condition.maximum != None %} · Maximum {{ condition.maximum }}{% endif %}</small></div>
+        <div class="creator-form-actions"><a class="app-btn app-btn-secondary" href="{% url 'creator:route_weight_edit' story.pk station.pk route.pk condition.pk %}">Edit</a>
+          <form method="post" action="{% url 'creator:route_weight_remove' story.pk station.pk route.pk condition.pk %}" onsubmit="return confirm('Remove this condition?');">{% csrf_token %}<button class="app-btn app-btn-secondary" type="submit">Remove</button></form></div></article>
+    {% empty %}<p class="app-muted-text">No custom weight conditions.</p>{% endfor %}</div>
+  </section>
+  {% endif %}
+</section>
+{% endblock %}

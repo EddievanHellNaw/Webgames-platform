@@ -35,6 +35,7 @@ urlpatterns = [
     views.teacher_dungeon_setup,
     name="teacher_dungeon_setup",
     ),
+    path("<str:join_code>/teacher/dungeons/export/", views.export_reports, name="export_reports"),
 
    path(
     "<str:join_code>/dungeon/select/",

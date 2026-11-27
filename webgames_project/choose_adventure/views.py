@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from games.models import GameTemplate
 from sessions.models import GameSession, Participant
+from sessions.reporting import report_csv, write_report_row
 
 from .models import (
     AdventureCharacter,
@@ -110,6 +111,8 @@ def teacher_team_setup(request, join_code):
     )
 
     if request.method == "POST":
+        if session.status == GameSession.Status.ENDED:
+            return HttpResponse("This session has ended.", status=403)
         action = request.POST.get("action")
 
         if action == "auto_generate":
@@ -265,6 +268,7 @@ def teacher_begin_character_selection(request, join_code):
         join_code=join_code,
         teacher=request.user,
         game_template__code=GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        status__in=(GameSession.Status.LOBBY, GameSession.Status.ACTIVE),
     )
 
     adventure_run = get_object_or_404(
@@ -347,6 +351,7 @@ def student_character_selection(request, join_code):
         GameSession,
         join_code=join_code,
         game_template__code=GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        status__in=(GameSession.Status.LOBBY, GameSession.Status.ACTIVE),
     )
 
     # ============================================================
@@ -425,6 +430,8 @@ def student_character_selection(request, join_code):
     # ============================================================
 
     if request.method == "POST":
+        if session.status == GameSession.Status.ENDED:
+            return HttpResponse("This session has ended.", status=403)
         character_id = request.POST.get("character_id")
 
         character = get_object_or_404(
@@ -493,6 +500,7 @@ def student_character_selection_panel(request, join_code):
         GameSession,
         join_code=join_code,
         game_template__code=GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        status__in=(GameSession.Status.LOBBY, GameSession.Status.ACTIVE),
     )
 
     # ============================================================
@@ -577,6 +585,7 @@ def teacher_reset_character(request, join_code, team_id):
         join_code=join_code,
         teacher=request.user,
         game_template__code=GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        status=GameSession.Status.ACTIVE,
     )
 
     team = get_object_or_404(
@@ -610,6 +619,7 @@ def teacher_begin_adventure(request, join_code):
         join_code=join_code,
         teacher=request.user,
         game_template__code=GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        status=GameSession.Status.ACTIVE,
     )
 
     adventure_run = get_object_or_404(
@@ -677,6 +687,7 @@ def teacher_begin_adventure(request, join_code):
             team.sci_fi_score = 0
             team.cyberpunk_score = 0
             team.bio_horror_score = 0
+            team.weight_scores = {}
             team.story_flags = []
             team.is_finished = False
             team.ending_station = None
@@ -690,6 +701,7 @@ def teacher_begin_adventure(request, join_code):
                     "sci_fi_score",
                     "cyberpunk_score",
                     "bio_horror_score",
+                    "weight_scores",
                     "story_flags",
                     "is_finished",
                     "ending_station",
@@ -725,6 +737,7 @@ def student_story_station(request, join_code):
         GameSession,
         join_code=join_code,
         game_template__code=GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        status=GameSession.Status.ACTIVE,
     )
 
     participant_id = request.session.get(
@@ -783,6 +796,7 @@ def student_story_station_panel(
         GameSession,
         join_code=join_code,
         game_template__code=GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        status=GameSession.Status.ACTIVE,
     )
 
     participant_id = request.session.get(
@@ -924,6 +938,7 @@ def student_submit_choice(
         GameSession,
         join_code=join_code,
         game_template__code=GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        status=GameSession.Status.ACTIVE,
     )
 
     participant_id = request.session.get(
@@ -1095,6 +1110,46 @@ def teacher_adventure_monitor_panel(
     )
 
 @login_required
+def export_reports(request, join_code):
+    """Export team paths and each student's written story work."""
+    run = get_object_or_404(
+        AdventureRun.objects.select_related("session", "story"),
+        session__join_code=join_code,
+        session__teacher=request.user,
+    )
+    response, writer = report_csv("adventure", join_code, [
+        "Student", "Team", "Character", "Ending", "Team choices", "Response station", "Written response",
+    ])
+    teams = run.teams.select_related("selected_character", "ending_station").prefetch_related(
+        "memberships__participant", "decisions__station", "decisions__selected_choice",
+        "written_responses__participant", "written_responses__station",
+    )
+    member_ids = set()
+    for team in teams:
+        choices = " | ".join(
+            f"{decision.station.title}: {decision.selected_choice.text}"
+            for decision in team.decisions.all() if decision.selected_choice
+        )
+        responses_by_student = {}
+        for answer in team.written_responses.all():
+            responses_by_student.setdefault(answer.participant_id, []).append(answer)
+        for membership in team.memberships.all():
+            participant = membership.participant
+            member_ids.add(participant.pk)
+            answers = responses_by_student.get(participant.pk) or [None]
+            for answer in answers:
+                write_report_row(writer, [
+                    participant.display_name, team.name,
+                    team.selected_character.name if team.selected_character else "",
+                    team.ending_station.title if team.ending_station else "", choices,
+                    answer.station.title if answer else "", answer.text if answer else "",
+                ])
+    for participant in run.session.participants.exclude(pk__in=member_ids).order_by("joined_at"):
+        write_report_row(writer, [participant.display_name, "Not assigned", "", "", "", "", ""])
+    return response
+
+
+@login_required
 def teacher_team_detail(
     request,
     join_code,
@@ -1171,6 +1226,10 @@ def teacher_team_detail(
             "dominant_genre_label": (
                 dominant_genre_label
             ),
+            "custom_weight_rows": [
+                (weight.name, (team.weight_scores or {}).get(weight.slug, 0))
+                for weight in team.adventure_run.story.weights.all()
+            ],
         },
     )
 
@@ -1188,6 +1247,7 @@ def teacher_undo_team_decision(
         game_template__code=(
             GameTemplate.GameCode.CHOOSE_ADVENTURE
         ),
+        status=GameSession.Status.ACTIVE,
     )
 
     team = get_object_or_404(
@@ -1249,6 +1309,7 @@ def teacher_rewind_team(
         game_template__code=(
             GameTemplate.GameCode.CHOOSE_ADVENTURE
         ),
+        status=GameSession.Status.ACTIVE,
     )
 
     team = get_object_or_404(
@@ -1315,6 +1376,7 @@ def teacher_restart_team(
         game_template__code=(
             GameTemplate.GameCode.CHOOSE_ADVENTURE
         ),
+        status=GameSession.Status.ACTIVE,
     )
 
     team = get_object_or_404(
@@ -1362,6 +1424,7 @@ def student_save_written_response(
         game_template__code=(
             GameTemplate.GameCode.CHOOSE_ADVENTURE
         ),
+        status=GameSession.Status.ACTIVE,
     )
 
     participant_id = request.session.get(

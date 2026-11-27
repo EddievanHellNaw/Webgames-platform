@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Session report · {{ session.title }}{% endblock %}
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'webgames/css/session-reports.css' %}">{% endblock %}
+{% block content %}
+<section class="sr-page">
+  <header class="sr-hero">
+    <a class="sr-back" href="{% url 'sessions:teacher_session_history' %}">← All sessions</a>
+    <span class="app-kicker">{{ session.game_template.title }} · {{ session.get_status_display }}</span>
+    <h1>{{ analytics.activity }}</h1>
+    <p>{{ session.title }} · Join code {{ session.join_code }} · Started {{ session.started_at|default:session.created_at|date:'M j, Y, g:i A' }}{% if session.ended_at %} · Ended {{ session.ended_at|date:'M j, Y, g:i A' }}{% endif %}</p>
+    <div class="sr-actions">
+      {% if analytics.export_url %}<a class="app-btn app-btn-primary" href="{{ analytics.export_url }}">Download full student work (CSV)</a>{% endif %}
+      {% if analytics.monitor_url %}<a class="app-btn app-btn-secondary" href="{{ analytics.monitor_url }}">Open detailed monitor</a>{% endif %}
+      {% if session.status != 'ENDED' %}
+        <form method="post" action="{% url 'sessions:teacher_end_session' session.join_code %}" onsubmit="return confirm('End this session? Students will no longer be able to join or submit work.');">
+          {% csrf_token %}<button class="app-btn app-btn-secondary" type="submit">End session</button>
+        </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="sr-metrics">
+    {% for label, value in analytics.metrics %}
+      <article class="sr-metric"><span>{{ label }}</span><strong>{{ value }}</strong></article>
+    {% endfor %}
+  </div>
+  <p class="sr-summary">{{ analytics.summary }}</p>
+  <p class="sr-note">{{ analytics.note }}</p>
+
+  <div class="sr-sections">
+    {% for group in analytics.groups %}
+      <section class="sr-panel">
+        <h2>{{ group.title }}</h2>
+        <div class="sr-bars">
+          {% for row in group.rows %}
+          <div class="sr-bar-row">
+            <div class="sr-bar-label"><span>{{ row.label }}</span><strong>{{ row.count }} · {{ row.percent }}%</strong></div>
+            <div class="sr-bar-track"><span style="width: {{ row.percent }}%"></span></div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% empty %}<section class="sr-panel"><h2>Patterns</h2><p>No comparable choices or answers have been saved yet.</p></section>{% endfor %}
+  </div>
+
+  <section class="sr-panel">
+    <h2>Written work preview</h2>
+    <p>Recent or first saved responses are shown here for a quick review. Use the CSV for the complete set.</p>
+    <div class="sr-examples">
+      {% for example in analytics.examples %}
+        <article><strong>{{ example.student }}</strong><small>{{ example.context }}</small><p>{{ example.text|truncatechars:600 }}</p></article>
+      {% empty %}<p>No written responses have been saved yet.</p>{% endfor %}
+    </div>
+  </section>
+</section>
+{% endblock %}

@@ -1,3 +1,20 @@
+/*
+ * FANTASY DUNGEON STYLES
+ *
+ * Load order: app-theme.css -> fantasy-theme.css -> this file (see the
+ * base templates). This file owns the dungeon and boss screens only.
+ *
+ * Section guide:
+ *   1. Dungeon tokens, older room/party components, and base layout
+ *   2. Live dungeon theme, room stage, party cards, and event popups
+ *   3. Room/header actions, skill and map popovers, responsive layout
+ *   4. Boss encounter and cinematic composition
+ *   5. Roll results, command consoles, status chips, and target dialog
+ *
+ * Later feature passes intentionally refine earlier selectors. Before
+ * removing an override, compare selector specificity, !important, and
+ * media-query boundaries; repeated selectors are not always duplicates.
+ */
 
   :root {
     --fr-bg: #080b12;
@@ -4382,92 +4399,6 @@
 }
 
 /* ============================================================
-   Guildbound Dungeon Room Desktop Layout
-   Current room left + compact party sidebar right
-   ============================================================ */
-
-.fr-dungeon-room-layout {
-  width: min(100%, 1320px);
-  margin-inline: auto;
-  display: grid !important;
-  gap: 1rem;
-  justify-items: stretch !important;
-}
-
-.fr-dungeon-room-main,
-.fr-dungeon-room-side {
-  min-width: 0;
-}
-
-.fr-dungeon-room-main .fr-current-room-panel,
-.fr-dungeon-room-side .fr-party-turn-bar {
-  width: 100% !important;
-  margin: 0 !important;
-}
-
-/* Desktop: room card left, party bar right */
-@media (min-width: 1100px) {
-  .fr-dungeon-room-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
-    align-items: start;
-  }
-
-  .fr-dungeon-room-side {
-    position: sticky;
-    top: 1rem;
-    align-self: start;
-    max-height: calc(100vh - 2rem);
-  }
-
-  .fr-dungeon-room-side .fr-party-turn-bar {
-    position: relative !important;
-    bottom: auto !important;
-    z-index: 20;
-    max-height: calc(100vh - 2rem);
-    overflow-y: auto;
-    padding: 0.75rem !important;
-    border-radius: 20px !important;
-  }
-
-  .fr-dungeon-room-side .fr-party-turn-head {
-    margin-bottom: 0.65rem !important;
-  }
-
-  .fr-dungeon-room-side .fr-party-turn-head .fr-kicker {
-    font-size: 0.68rem;
-  }
-
-  .fr-dungeon-room-side .fr-party-turn-head strong {
-    font-size: 0.92rem;
-    line-height: 1.18;
-  }
-
-  .fr-dungeon-room-side .fr-party-turn-members {
-    display: grid !important;
-    grid-template-columns: 1fr !important;
-    gap: 0.65rem !important;
-    overflow: visible !important;
-    padding: 0 !important;
-  }
-
-  .fr-dungeon-room-side .fr-party-turn-mobile-list {
-    display: none !important;
-  }
-}
-
-/* Tablet/mobile: stack again */
-@media (max-width: 1099px) {
-  .fr-dungeon-room-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .fr-dungeon-room-side .fr-party-turn-bar {
-    position: relative !important;
-    bottom: auto !important;
-  }
-}
-
-/* ============================================================
    Compact sidebar hero cards
    ============================================================ */
 
@@ -4718,59 +4649,7 @@
 
 /* ============================================================
    Current room action orbs
-   Restore glow without bringing back the box/frame
-   ============================================================ */
-
-.fr-room-action-orb {
-  position: relative;
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.fr-room-action-orb::before {
-  content: "";
-  position: absolute;
-  inset: 8%;
-  z-index: 0;
-  border-radius: 999px;
-  background:
-    radial-gradient(
-      circle,
-      rgb(var(--dungeon-rgb) / 0.38),
-      rgb(var(--dungeon-rgb) / 0.14) 42%,
-      transparent 72%
-    );
-  filter: blur(8px);
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-.fr-room-action-orb .fr-room-action-icon {
-  position: relative;
-  z-index: 1;
-  filter:
-    drop-shadow(0 0 8px rgb(var(--dungeon-rgb) / 0.78))
-    drop-shadow(0 0 16px rgb(var(--dungeon-rgb) / 0.42))
-    drop-shadow(0 0 22px rgba(0, 0, 0, 0.85));
-}
-
-.fr-room-action-orb:hover::before {
-  opacity: 1;
-  filter: blur(10px);
-}
-
-.fr-room-action-orb:hover .fr-room-action-icon {
-  transform: scale(1.2);
-  filter:
-    drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.95))
-    drop-shadow(0 0 22px rgb(var(--dungeon-rgb) / 0.58))
-    drop-shadow(0 0 28px rgba(0, 0, 0, 0.9));
-}
-
-/* ============================================================
-   Current room action orbs
-   Safe glow version that does not block summary/details behavior
+   Image-only glow does not block summary/details behavior.
    ============================================================ */
 
 /* Disable the pseudo glow layer that may interfere with clicking */
@@ -4800,6 +4679,8 @@
 
 /* Let clicks pass through the image to the summary */
 .fr-room-action-orb .fr-room-action-icon {
+  position: relative;
+  z-index: 1;
   pointer-events: none !important;
   width: 100% !important;
   height: 100% !important;
@@ -4825,15 +4706,6 @@
     drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.95))
     drop-shadow(0 0 22px rgb(var(--dungeon-rgb) / 0.65))
     drop-shadow(0 0 32px rgba(0, 0, 0, 0.95));
-}
-
-/* Keep browser summary marker hidden if needed */
-.fr-room-action-orb::-webkit-details-marker {
-  display: none;
-}
-
-.fr-room-action-orb {
-  list-style: none;
 }
 
 /* ============================================================
@@ -4921,68 +4793,14 @@
    Info / Map / Log moved to top dungeon header
    ============================================================ */
 
-.fr-dungeon-hero-card {
-  overflow: visible !important;
-}
-
 .fr-dungeon-hero-card-bg {
   border-radius: inherit;
-}
-
-.fr-dungeon-hero-tools {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  z-index: 60;
-  display: grid;
-  gap: 0.8rem;
-}
-
-.fr-dungeon-header-tool {
-  position: relative;
-}
-
-.fr-dungeon-header-tool > summary {
-  list-style: none;
-}
-
-.fr-dungeon-header-tool > summary::-webkit-details-marker {
-  display: none;
-}
-
-.fr-dungeon-header-tool .fr-room-action-orb {
-  width: 62px !important;
-  height: 62px !important;
 }
 
 .fr-dungeon-header-tool .fr-room-action-icon {
   width: 100% !important;
   height: 100% !important;
   transform: scale(1.12);
-}
-
-.fr-room-action-glyph {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  color: var(--fr-text, #fff4d6);
-  font-size: 2rem;
-  font-weight: 950;
-  text-shadow:
-    0 0 8px rgb(var(--dungeon-rgb) / 0.85),
-    0 0 18px rgb(var(--dungeon-rgb) / 0.52),
-    0 2px 4px rgba(0, 0, 0, 0.95);
-}
-
-.fr-dungeon-header-popover-panel {
-  position: absolute !important;
-  top: 0;
-  right: calc(100% + 0.85rem);
-  z-index: 9999;
-  width: min(430px, calc(100vw - 7rem));
-  max-height: min(70vh, 540px);
-  overflow-y: auto;
 }
 
 .fr-dungeon-header-info {
@@ -5007,129 +4825,14 @@
    Roll / Skills / Pass / Treasure actions
    ============================================================ */
 
-.fr-room-stage-card {
-  overflow: visible !important;
-}
-
-.fr-room-stage-actions {
-  position: absolute;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.7rem;
-  overflow: visible !important;
-}
-
-.fr-room-icon-action-form,
-.fr-room-treasure-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-.fr-room-action-orb {
-  position: relative;
-  isolation: isolate;
-  width: 58px !important;
-  height: 58px !important;
-  display: grid !important;
-  place-items: center !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  cursor: pointer;
-  overflow: visible;
-}
-
-.fr-room-action-orb::-webkit-details-marker {
-  display: none;
-}
-
-.fr-room-action-orb {
-  list-style: none;
-}
-
-.fr-room-action-orb:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
-  filter: grayscale(0.8);
-}
-
-.fr-room-action-orb .fr-room-action-icon {
-  pointer-events: none !important;
-  width: 100% !important;
-  height: 100% !important;
-  max-width: none !important;
-  max-height: none !important;
-  object-fit: contain;
-  display: block;
-  transform: scale(1.15);
-  transform-origin: center;
-  filter:
-    drop-shadow(0 0 8px rgb(var(--dungeon-rgb) / 0.86))
-    drop-shadow(0 0 16px rgb(var(--dungeon-rgb) / 0.52))
-    drop-shadow(0 0 26px rgba(0, 0, 0, 0.9));
-}
-
-.fr-room-action-orb:hover .fr-room-action-icon,
-.fr-room-action-orb:focus-visible .fr-room-action-icon {
-  transform: scale(1.22);
-  filter:
-    drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.95))
-    drop-shadow(0 0 22px rgb(var(--dungeon-rgb) / 0.65))
-    drop-shadow(0 0 32px rgba(0, 0, 0, 0.95));
-}
-
 /* Hidden external forms submitted by icon buttons */
 .fr-hidden-action-form {
   display: none !important;
 }
 
-/* ============================================================
-   Skill Popover Fix
-   Prevents the skill menu from being clipped by the room card.
-   ============================================================ */
-
-.fr-room-skill-popover {
-  position: relative;
-  overflow: visible !important;
-}
-
-.fr-room-skill-popover[open] {
-  z-index: 9998;
-}
-
-.fr-room-skill-popover-panel {
-  position: absolute !important;
-  right: 0;
-  bottom: calc(100% + 0.85rem);
-  z-index: 9999 !important;
-  width: min(420px, calc(100vw - 2rem));
-  max-height: min(70vh, 520px);
-  overflow-y: auto;
-  display: grid;
-  gap: 0.8rem;
-}
-
-.fr-room-skill-popover[open] .fr-room-skill-popover-panel {
-  opacity: 1 !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
-}
-
 .fr-room-skill-actions {
   display: grid;
   gap: 0.55rem;
-}
-
-.fr-room-skill-actions form,
-.fr-room-skill-actions button {
-  width: 100%;
 }
 
 /* Trap dock still holds the text area, but the roll icon submits it */
@@ -5139,52 +4842,9 @@
 }
 
 
-/* Responsive adjustments */
-@media (max-width: 800px) {
-  .fr-dungeon-hero-tools {
-    top: 0.75rem;
-    right: 0.75rem;
-    gap: 0.55rem;
-  }
-
-  .fr-dungeon-header-tool .fr-room-action-orb {
-    width: 52px !important;
-    height: 52px !important;
-  }
-
-  .fr-dungeon-header-popover-panel {
-    position: fixed !important;
-    top: 5.5rem;
-    right: 1rem;
-    left: 1rem;
-    width: auto;
-    max-height: calc(100vh - 7rem);
-  }
-
-  .fr-room-stage-actions {
-    right: 0.75rem;
-    bottom: 0.75rem;
-    gap: 0.5rem;
-  }
-
-  .fr-room-action-orb {
-    width: 52px !important;
-    height: 52px !important;
-  }
-
-  .fr-room-skill-popover-panel {
-    position: fixed !important;
-    left: 1rem;
-    right: 1rem;
-    bottom: 1rem;
-    width: auto;
-    max-height: min(70vh, 520px);
-  }
-}
-
 /* ============================================================
-   FIX: Dungeon header tools should use the full header card,
-   not the centered logo area.
+   Dungeon header tools use the full header card as their anchor.
+   The rail is non-interactive except for its controls.
    ============================================================ */
 
 .fr-dungeon-hero-card {
@@ -5270,8 +4930,7 @@
 }
 
 /* ============================================================
-   FIX: Current room actions distributed on bottom rail
-   instead of piled into one corner.
+   Room actions are distributed across the bottom rail.
    ============================================================ */
 
 .fr-room-stage-card {
@@ -5314,6 +4973,7 @@
 .fr-room-icon-action-form {
   display: flex !important;
   align-items: center;
+  gap: 0.7rem;
 }
 
 /* Room action orb base */
@@ -5369,35 +5029,7 @@
   filter: grayscale(0.8);
 }
 
-/* ============================================================
-   FIX: Skill popover must escape the room card.
-   ============================================================ */
-
-.fr-room-skill-popover {
-  position: relative !important;
-  overflow: visible !important;
-  z-index: 999;
-}
-
-.fr-room-skill-popover[open] {
-  z-index: 10000 !important;
-}
-
-.fr-room-skill-popover-panel {
-  position: absolute !important;
-  right: 0;
-  bottom: calc(100% + 0.85rem);
-  z-index: 10001 !important;
-  width: min(420px, calc(100vw - 2rem));
-  max-height: min(70vh, 520px);
-  overflow-y: auto;
-  display: grid !important;
-  gap: 0.8rem;
-  opacity: 1 !important;
-  visibility: visible !important;
-  pointer-events: auto !important;
-}
-
+/* Skill actions also appear outside the floating picker. */
 .fr-room-skill-actions {
   display: grid !important;
   gap: 0.55rem;
@@ -5441,18 +5073,11 @@
     gap: 0.55rem;
   }
 
-  .fr-room-skill-popover-panel {
-    position: fixed !important;
-    left: 1rem;
-    right: 1rem;
-    bottom: 1rem;
-    width: auto;
-  }
 }
 
 /* ============================================================
-   FIX: Desktop dungeon room layout
-   Room card left, party turn bar right
+   Dungeon room layout: room on the left, sticky party sidebar at 980px+.
+   Below 980px the cards stack; the bar stays in document flow.
    ============================================================ */
 
 .fr-dungeon-room-layout {
@@ -5461,6 +5086,7 @@
   display: grid !important;
   gap: 1rem !important;
   align-items: start !important;
+  justify-items: stretch !important;
 }
 
 .fr-dungeon-room-main,
@@ -5472,6 +5098,11 @@
 .fr-dungeon-room-side .fr-party-turn-bar {
   width: 100% !important;
   margin: 0 !important;
+}
+
+.fr-dungeon-room-side .fr-party-turn-bar {
+  position: relative !important;
+  bottom: auto !important;
 }
 
 /* Desktop/tablet landscape */
@@ -5521,6 +5152,13 @@
   }
 }
 
+/* Keep the wider desktop party bar below the header/popover layer. */
+@media (min-width: 1100px) {
+  .fr-dungeon-room-side .fr-party-turn-bar {
+    z-index: 20;
+  }
+}
+
 /* Stack again on smaller screens */
 @media (max-width: 979px) {
   .fr-dungeon-room-layout {
@@ -5530,6 +5168,50 @@
   .fr-dungeon-room-side {
     position: static !important;
     max-height: none !important;
+  }
+}
+
+/* The sidebar scrolls, but an open inventory must not be clipped by it. */
+.fr-dungeon-room-side .fr-party-turn-bar:has(.fr-party-inventory-popover[open]) {
+  overflow: visible !important;
+  backdrop-filter: none;
+  z-index: 100 !important;
+}
+
+.fr-dungeon-room-side .fr-party-inventory-popover[open] {
+  position: static;
+}
+
+.fr-dungeon-room-side .fr-party-inventory-panel {
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 980px) {
+  /* Open into the room, away from the narrow sidebar. */
+  .fr-dungeon-room-side .fr-party-inventory-panel {
+    top: 0;
+    right: calc(100% + 0.75rem);
+    width: min(520px, calc(100vw - 2rem));
+  }
+}
+
+@media (max-width: 979px) {
+  /* The stacked layout has no sidebar to anchor beside. */
+  .fr-dungeon-room-side .fr-party-inventory-panel {
+    position: fixed;
+    inset: auto 1rem 1rem auto;
+    width: min(520px, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+  }
+}
+
+@media (max-width: 560px) {
+  .fr-dungeon-room-side .fr-party-inventory-panel {
+    inset: auto 0.75rem 0.75rem;
+    width: auto;
+    max-height: calc(100dvh - 1.5rem);
   }
 }
 
@@ -5646,17 +5328,13 @@
 }
 
 /* ============================================================
-   FIX: Room Skill Picker Floating Panel
-   Prevents the skill menu from being clipped or pushed off-card
+   Room skill picker: fixed panel, independent of the room card's clipping.
+   On phones it becomes a bottom sheet at 720px and below.
    ============================================================ */
 
 .fr-room-skill-popover {
   position: static !important;
   overflow: visible !important;
-  z-index: 10000 !important;
-}
-
-.fr-room-skill-popover[open] {
   z-index: 10000 !important;
 }
 
@@ -5894,21 +5572,6 @@
     inset 0 0 42px rgba(0, 0, 0, 0.72);
 }
 
-.fr-boss-cinematic-frame {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  pointer-events: none;
-  background-image: url("../img/frames/horizontal_frame.png");
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  background-position: center;
-  opacity: 0.72;
-  filter:
-    drop-shadow(0 0 14px rgb(var(--dungeon-rgb) / 0.34))
-    drop-shadow(0 0 22px rgba(0, 0, 0, 0.75));
-}
-
 .fr-boss-cinematic-card::after {
   content: "";
   position: absolute;
@@ -5988,83 +5651,6 @@
 }
 
 /* Boss HP with life_bar frame */
-.fr-boss-life-frame {
-  width: min(760px, 100%);
-  display: grid;
-  gap: 0.5rem;
-}
-
-.fr-boss-life-frame .fr-boss-hp-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  gap: 1rem;
-  color: var(--fr-text, #fff4d6);
-}
-
-.fr-boss-life-frame .fr-boss-hp-label span {
-  color: var(--fr-muted, #b9ad93);
-  font-size: 0.8rem;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.fr-boss-life-frame .fr-boss-hp-label strong {
-  color: var(--fr-gold, #f3c45b);
-  font-size: 1.1rem;
-  text-shadow:
-    0 0 10px rgba(243, 196, 91, 0.45),
-    0 2px 4px rgba(0, 0, 0, 0.85);
-}
-
-.fr-boss-hp-frame-wrap {
-  position: relative;
-  height: clamp(34px, 4vw, 48px);
-  padding: 0.55rem 1rem;
-  display: grid;
-  align-items: center;
-}
-
-.fr-boss-hp-frame-wrap::after {
-  content: "";
-  position: absolute;
-  inset: -0.35rem -0.85rem;
-  z-index: 4;
-  pointer-events: none;
-  background-image: url("../img/frames/life_bar.png");
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-  filter:
-    drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.42))
-    drop-shadow(0 0 20px rgba(0, 0, 0, 0.72));
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-bar {
-  position: relative;
-  z-index: 2;
-  height: 100%;
-  overflow: hidden;
-  border: 1px solid rgba(255, 226, 154, 0.16);
-  border-radius: 999px;
-  background:
-    linear-gradient(180deg, rgba(8, 10, 15, 0.92), rgba(0, 0, 0, 0.96));
-  box-shadow:
-    inset 0 0 12px rgba(0, 0, 0, 0.88),
-    0 0 16px rgb(var(--dungeon-rgb) / 0.22);
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-fill {
-  width: var(--boss-hp-percent, 100%);
-  height: 100%;
-  border-radius: inherit;
-  background:
-    linear-gradient(90deg, #5b0505, #d12920 44%, #ff9a3d);
-  box-shadow:
-    0 0 16px rgba(255, 90, 45, 0.46),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-}
 
 /* Boss action area */
 .fr-boss-cinematic-actions {
@@ -6406,11 +5992,6 @@
     padding: 1rem;
   }
 
-  .fr-boss-hp-frame-wrap {
-    height: 34px;
-    padding-inline: 0.75rem;
-  }
-
   .fr-boss-hero-chip {
     grid-template-columns: 54px minmax(0, 1fr);
     min-height: 92px;
@@ -6427,23 +6008,6 @@
    Nameplate + framed life bar + difficulty only
    ============================================================ */
 
-.fr-boss-cinematic-content-minimal {
-  position: relative;
-  z-index: 6;
-  min-height: inherit;
-  display: grid !important;
-  align-content: end !important;
-  justify-items: center !important;
-  gap: clamp(0.75rem, 2vw, 1.15rem) !important;
-  padding: clamp(1.15rem, 3vw, 2rem) !important;
-  text-align: center;
-}
-
-.fr-boss-nameplate-lockup {
-  width: min(760px, 92%);
-  display: grid;
-  justify-items: center;
-}
 
 .fr-boss-nameplate {
   width: 100%;
@@ -6467,52 +6031,8 @@
 }
 
 /* Disable old huge boss h2 behavior unless fallback is visible */
-.fr-boss-cinematic-content-minimal h2[hidden] {
-  display: none !important;
-}
 
 /* Boss HP frame using real image element */
-.fr-boss-life-frame {
-  width: min(720px, 88%);
-  display: grid;
-  gap: 0.35rem;
-}
-
-.fr-boss-life-frame .fr-boss-hp-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  gap: 1rem;
-  padding-inline: clamp(0.75rem, 2vw, 1.5rem);
-}
-
-.fr-boss-life-frame .fr-boss-hp-label span {
-  color: var(--fr-muted, #b9ad93);
-  font-size: 0.75rem;
-  font-weight: 950;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-shadow:
-    0 0 8px rgba(0, 0, 0, 0.9);
-}
-
-.fr-boss-life-frame .fr-boss-hp-label strong {
-  color: var(--fr-gold, #f3c45b);
-  font-size: clamp(0.95rem, 1.5vw, 1.2rem);
-  font-weight: 950;
-  text-shadow:
-    0 0 10px rgba(243, 196, 91, 0.52),
-    0 2px 4px rgba(0, 0, 0, 0.9);
-}
-
-.fr-boss-hp-frame-wrap {
-  position: relative;
-  height: clamp(42px, 5vw, 58px);
-  display: grid;
-  align-items: center;
-  padding: 0.8rem clamp(1.35rem, 3vw, 2rem);
-  isolation: isolate;
-}
 
 .fr-boss-hp-frame-img {
   position: absolute;
@@ -6525,31 +6045,6 @@
   filter:
     drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.48))
     drop-shadow(0 0 20px rgba(0, 0, 0, 0.82));
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-bar {
-  position: relative;
-  z-index: 2;
-  height: 100%;
-  overflow: hidden;
-  border: 0 !important;
-  border-radius: 999px;
-  background:
-    linear-gradient(180deg, rgba(8, 10, 15, 0.96), rgba(0, 0, 0, 0.98)) !important;
-  box-shadow:
-    inset 0 0 12px rgba(0, 0, 0, 0.92),
-    0 0 16px rgb(var(--dungeon-rgb) / 0.2) !important;
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-fill {
-  width: var(--boss-hp-percent, 100%);
-  height: 100%;
-  border-radius: inherit;
-  background:
-    linear-gradient(90deg, #5b0505, #c81d18 48%, #ff9a3d) !important;
-  box-shadow:
-    0 0 16px rgba(255, 90, 45, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 /* Boss difficulty should match dungeon difficulty runes */
@@ -6570,46 +6065,17 @@
     drop-shadow(0 0 42px rgba(0, 0, 0, 0.9));
 }
 
-.fr-boss-phase-rage .fr-boss-hp-frame-wrap .fr-boss-hp-fill {
-  background:
-    linear-gradient(90deg, #350000, #d31919 44%, #ff5c24) !important;
-  box-shadow:
-    0 0 20px rgba(255, 78, 38, 0.62),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-}
-
 /* Mobile tuning */
 @media (max-width: 720px) {
-  .fr-boss-nameplate-lockup {
-    width: 96%;
-  }
 
   .fr-boss-nameplate {
     max-height: 150px;
-  }
-
-  .fr-boss-life-frame {
-    width: 96%;
-  }
-
-  .fr-boss-hp-frame-wrap {
-    height: 42px;
-    padding: 0.68rem 1.1rem;
   }
 }
 
 @media (max-width: 460px) {
   .fr-boss-nameplate {
     max-height: 120px;
-  }
-
-  .fr-boss-hp-frame-wrap {
-    height: 38px;
-    padding: 0.62rem 0.95rem;
-  }
-
-  .fr-boss-life-frame .fr-boss-hp-label {
-    padding-inline: 0.8rem;
   }
 }
 
@@ -6624,117 +6090,13 @@
   margin-bottom: clamp(4.5rem, 8vw, 7rem);
 }
 
-.fr-boss-cinematic-content-minimal {
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 10 !important;
-  min-height: 0 !important;
-  display: block !important;
-  padding: 0 !important;
-  pointer-events: none;
-}
-
 /* Difficulty: small indicator over the artwork */
-.fr-boss-cinematic-content-minimal .fr-boss-difficulty-runes {
-  position: absolute !important;
-  top: clamp(1.1rem, 2vw, 1.7rem) !important;
-  left: clamp(1.2rem, 2.3vw, 2rem) !important;
-  z-index: 12 !important;
-  pointer-events: auto;
-}
 
 /* HP: top center, independent from the nameplate */
-.fr-boss-cinematic-content-minimal .fr-boss-life-frame {
-  position: absolute !important;
-  top: clamp(0.85rem, 2vw, 1.4rem) !important;
-  left: 50% !important;
-  z-index: 13 !important;
-  width: min(540px, 62%) !important;
-  transform: translateX(-50%) !important;
-  pointer-events: auto;
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-hp-label {
-  display: none !important;
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-hp-frame-wrap {
-  height: clamp(42px, 4.6vw, 56px) !important;
-  padding: 0.72rem clamp(1.25rem, 2.4vw, 1.85rem) !important;
-}
 
 /* Force the real frame image to sit on top of the bar */
-.fr-boss-cinematic-content-minimal .fr-boss-hp-frame-img {
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 5 !important;
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: fill !important;
-  display: block !important;
-  opacity: 1 !important;
-  pointer-events: none !important;
-  filter:
-    drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.52))
-    drop-shadow(0 0 18px rgba(0, 0, 0, 0.86));
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-hp-bar {
-  position: relative !important;
-  z-index: 2 !important;
-  height: 100% !important;
-  overflow: hidden !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background:
-    linear-gradient(180deg, rgba(8, 10, 15, 0.96), rgba(0, 0, 0, 0.98)) !important;
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-hp-fill {
-  width: var(--boss-hp-percent, 100%) !important;
-  height: 100% !important;
-  border-radius: inherit !important;
-  background:
-    linear-gradient(90deg, #5b0505, #c81d18 48%, #ff9a3d) !important;
-  box-shadow:
-    0 0 16px rgba(255, 90, 45, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-}
 
 /* Nameplate: bottom center, large, overlapping the card edge */
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-  position: absolute !important;
-  left: 50% !important;
-  bottom: clamp(-5.5rem, -6.5vw, -3.8rem) !important;
-  z-index: 14 !important;
-  width: min(840px, 86%) !important;
-  transform: translateX(-50%) !important;
-  display: grid !important;
-  justify-items: center !important;
-  pointer-events: auto;
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-  width: 100% !important;
-  max-height: clamp(145px, 17vw, 235px) !important;
-  object-fit: contain !important;
-  display: block !important;
-  filter:
-    drop-shadow(0 0 14px rgb(var(--dungeon-rgb) / 0.58))
-    drop-shadow(0 0 34px rgba(0, 0, 0, 0.86));
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-fallback {
-  margin: 0 !important;
-  color: var(--fr-text, #fff4d6) !important;
-  font-size: clamp(2.8rem, 7vw, 6rem) !important;
-  line-height: 0.9 !important;
-  letter-spacing: 0.07em !important;
-  text-transform: uppercase !important;
-  text-shadow:
-    0 0 16px rgb(var(--dungeon-rgb) / 0.48),
-    0 4px 8px rgba(0, 0, 0, 0.88) !important;
-}
 
 /* Reduce the dark bottom panel effect from the previous card overlay */
 .fr-boss-cinematic-card::after {
@@ -6750,16 +6112,6 @@
 }
 
 /* Rage variant */
-.fr-boss-phase-rage .fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-  filter:
-    drop-shadow(0 0 18px rgba(255, 90, 45, 0.76))
-    drop-shadow(0 0 42px rgba(0, 0, 0, 0.92));
-}
-
-.fr-boss-phase-rage .fr-boss-cinematic-content-minimal .fr-boss-hp-fill {
-  background:
-    linear-gradient(90deg, #350000, #d31919 44%, #ff5c24) !important;
-}
 
 /* Mobile tuning */
 @media (max-width: 720px) {
@@ -6767,49 +6119,12 @@
     min-height: 520px !important;
     margin-bottom: 5rem !important;
   }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-life-frame {
-    width: min(430px, 76%) !important;
-    top: 0.8rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-hp-frame-wrap {
-    height: 40px !important;
-    padding: 0.62rem 1rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-difficulty-runes {
-    top: 4.25rem !important;
-    left: 1rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-    width: 96% !important;
-    bottom: -4.2rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-    max-height: 145px !important;
-  }
 }
 
 @media (max-width: 460px) {
   .fr-boss-cinematic-card {
     min-height: 480px !important;
     margin-bottom: 4.5rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-life-frame {
-    width: 82% !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-hp-frame-wrap {
-    height: 36px !important;
-    padding: 0.58rem 0.9rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-    max-height: 120px !important;
   }
 }
 
@@ -6823,178 +6138,6 @@
   overflow: visible !important;
   min-height: clamp(560px, 58vw, 760px) !important;
   margin-bottom: clamp(4.5rem, 7vw, 6.5rem) !important;
-}
-
-/* Remove old dark content-panel look */
-.fr-boss-cinematic-content-minimal,
-.fr-boss-nameplate-lockup {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-}
-
-/* Full overlay layer, no layout stacking */
-.fr-boss-cinematic-content-minimal {
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 20 !important;
-  display: block !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  pointer-events: none !important;
-}
-
-/* Top UI row */
-.fr-boss-top-ui {
-  position: absolute !important;
-  top: clamp(1rem, 2vw, 1.5rem) !important;
-  left: clamp(1rem, 2vw, 1.5rem) !important;
-  right: clamp(1rem, 2vw, 1.5rem) !important;
-  z-index: 24 !important;
-
-  display: grid !important;
-  grid-template-columns: auto minmax(260px, 560px) 1fr;
-  align-items: center !important;
-  gap: clamp(0.8rem, 2vw, 1.4rem) !important;
-
-  pointer-events: none !important;
-}
-
-.fr-boss-top-ui > * {
-  pointer-events: auto !important;
-}
-
-/* Difficulty on left, same language as dungeon card */
-.fr-boss-top-ui .fr-boss-difficulty-runes {
-  position: relative !important;
-  top: auto !important;
-  left: auto !important;
-  z-index: 25 !important;
-  justify-self: start !important;
-}
-
-/* HP frame at top center */
-.fr-boss-top-ui .fr-boss-life-frame {
-  position: relative !important;
-  top: auto !important;
-  left: auto !important;
-  transform: none !important;
-  z-index: 25 !important;
-  width: 100% !important;
-  justify-self: center !important;
-}
-
-/* Hide previous HP text label/value */
-.fr-boss-life-frame .fr-boss-hp-label {
-  display: none !important;
-}
-
-/* Life bar frame using CSS, not img tag */
-.fr-boss-hp-frame-wrap {
-  --boss-life-frame: url("../img/frames/life_bar.png");
-
-  position: relative !important;
-  height: clamp(42px, 4.7vw, 58px) !important;
-  display: grid !important;
-  align-items: center !important;
-  padding: 0.76rem clamp(1.35rem, 2.6vw, 2rem) !important;
-  isolation: isolate !important;
-  overflow: visible !important;
-}
-
-/* The actual decorative frame */
-.fr-boss-hp-frame-wrap::after {
-  content: "" !important;
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 6 !important;
-  pointer-events: none !important;
-
-  background-image: var(--boss-life-frame) !important;
-  background-repeat: no-repeat !important;
-  background-position: center !important;
-  background-size: 100% 100% !important;
-
-  filter:
-    drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.5))
-    drop-shadow(0 0 18px rgba(0, 0, 0, 0.85));
-}
-
-/* Fallback ornamental border in case image path fails */
-.fr-boss-hp-frame-wrap::before {
-  content: "" !important;
-  position: absolute !important;
-  inset: 0.32rem 0.58rem !important;
-  z-index: 1 !important;
-  border: 1px solid rgba(255, 226, 154, 0.38);
-  border-radius: 999px;
-  box-shadow:
-    0 0 14px rgb(var(--dungeon-rgb) / 0.3),
-    inset 0 0 12px rgba(0, 0, 0, 0.72);
-  pointer-events: none;
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-bar {
-  position: relative !important;
-  z-index: 3 !important;
-  height: 100% !important;
-  overflow: hidden !important;
-
-  border: 0 !important;
-  border-radius: 999px !important;
-  background:
-    linear-gradient(180deg, rgba(6, 8, 12, 0.96), rgba(0, 0, 0, 0.98)) !important;
-
-  box-shadow:
-    inset 0 0 14px rgba(0, 0, 0, 0.9),
-    0 0 16px rgb(var(--dungeon-rgb) / 0.22) !important;
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-fill {
-  width: var(--boss-hp-percent, 100%) !important;
-  height: 100% !important;
-  border-radius: inherit !important;
-
-  background:
-    linear-gradient(90deg, #730707, #d82618 48%, #ff9337) !important;
-
-  box-shadow:
-    0 0 18px rgba(255, 90, 45, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-}
-
-/* Nameplate floats on the bottom, not inside a dark panel */
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-  position: absolute !important;
-  left: 50% !important;
-  bottom: clamp(-5.2rem, -6vw, -3.7rem) !important;
-  z-index: 26 !important;
-
-  width: min(880px, 92%) !important;
-  transform: translateX(-50%) !important;
-
-  display: grid !important;
-  justify-items: center !important;
-  padding: 0 !important;
-  margin: 0 !important;
-
-  pointer-events: auto !important;
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-  display: block !important;
-  width: 100% !important;
-  max-height: clamp(150px, 17vw, 240px) !important;
-  object-fit: contain !important;
-
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-
-  filter:
-    drop-shadow(0 0 14px rgb(var(--dungeon-rgb) / 0.58))
-    drop-shadow(0 0 34px rgba(0, 0, 0, 0.9));
 }
 
 /* Fallback only if the PNG is missing */
@@ -7029,58 +6172,11 @@
     ) !important;
 }
 
-/* Rage phase */
-.fr-boss-phase-rage .fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-  filter:
-    drop-shadow(0 0 18px rgba(255, 90, 45, 0.78))
-    drop-shadow(0 0 42px rgba(0, 0, 0, 0.92));
-}
-
-.fr-boss-phase-rage .fr-boss-hp-frame-wrap .fr-boss-hp-fill {
-  background:
-    linear-gradient(90deg, #350000, #d31919 44%, #ff5c24) !important;
-}
-
 /* Mobile tuning */
 @media (max-width: 720px) {
   .fr-boss-cinematic-card {
     min-height: 520px !important;
     margin-bottom: 4.5rem !important;
-  }
-
-  .fr-boss-top-ui {
-    top: 0.8rem !important;
-    left: 0.8rem !important;
-    right: 0.8rem !important;
-    grid-template-columns: 1fr !important;
-    justify-items: center !important;
-    gap: 0.45rem !important;
-  }
-
-  .fr-boss-top-ui .fr-boss-difficulty-runes {
-    justify-self: start !important;
-    order: 2;
-    transform: scale(0.88);
-    transform-origin: left center;
-  }
-
-  .fr-boss-top-ui .fr-boss-life-frame {
-    order: 1;
-    width: min(420px, 84%) !important;
-  }
-
-  .fr-boss-hp-frame-wrap {
-    height: 38px !important;
-    padding: 0.58rem 0.95rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-    width: 96% !important;
-    bottom: -3.8rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-    max-height: 130px !important;
   }
 }
 
@@ -7101,120 +6197,6 @@
 .fr-boss-cinematic-art img {
   object-fit: cover !important;
   object-position: center 38% !important;
-}
-
-/* Make the overlay layer transparent and non-boxy */
-.fr-boss-cinematic-content-minimal {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-}
-
-/* Top UI becomes a vertical stack:
-   life bar first, difficulty below */
-.fr-boss-top-ui {
-  position: absolute !important;
-  top: clamp(0.8rem, 1.7vw, 1.25rem) !important;
-  left: 50% !important;
-  right: auto !important;
-  z-index: 30 !important;
-
-  width: min(560px, 68%) !important;
-  transform: translateX(-50%) !important;
-
-  display: grid !important;
-  grid-template-columns: 1fr !important;
-  justify-items: center !important;
-  align-items: center !important;
-  gap: 0.35rem !important;
-
-  pointer-events: none !important;
-}
-
-.fr-boss-top-ui > * {
-  pointer-events: auto !important;
-}
-
-/* Life bar on top */
-.fr-boss-top-ui .fr-boss-life-frame {
-  order: 1 !important;
-  width: 100% !important;
-  max-width: 560px !important;
-  justify-self: center !important;
-
-  position: relative !important;
-  top: auto !important;
-  left: auto !important;
-  transform: none !important;
-}
-
-/* Difficulty directly below the life bar */
-.fr-boss-top-ui .fr-boss-difficulty-runes {
-  order: 2 !important;
-
-  position: relative !important;
-  top: auto !important;
-  left: auto !important;
-
-  justify-self: center !important;
-  transform: scale(0.88) !important;
-  transform-origin: center !important;
-}
-
-/* Slightly slimmer HP bar */
-.fr-boss-hp-frame-wrap {
-  height: clamp(34px, 3.8vw, 46px) !important;
-  padding: 0.52rem clamp(1.1rem, 2.2vw, 1.65rem) !important;
-}
-
-/* Make sure the decorative life frame sits above the fill */
-.fr-boss-hp-frame-wrap::after {
-  z-index: 8 !important;
-  opacity: 1 !important;
-}
-
-/* The actual fill should sit under the frame */
-.fr-boss-hp-frame-wrap .fr-boss-hp-bar {
-  z-index: 3 !important;
-}
-
-/* Remove all visible box/panel styling from the nameplate area */
-.fr-boss-nameplate-lockup,
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  border: 0 !important;
-  outline: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  filter: none !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-}
-
-/* Keep only the PNG nameplate glow */
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-  background: transparent !important;
-  border: 0 !important;
-  outline: 0 !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-
-  width: min(100%, 820px) !important;
-  max-height: clamp(130px, 15vw, 210px) !important;
-  object-fit: contain !important;
-
-  filter:
-    drop-shadow(0 0 14px rgb(var(--dungeon-rgb) / 0.58))
-    drop-shadow(0 0 34px rgba(0, 0, 0, 0.88)) !important;
-}
-
-/* Move nameplate a bit closer to the card so it does not create too much scroll */
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-  bottom: clamp(-4.2rem, -5vw, -3rem) !important;
-  width: min(860px, 90%) !important;
 }
 
 /* Remove old dark gradient from the bottom as much as possible */
@@ -7245,362 +6227,6 @@
     min-height: 460px !important;
     margin-bottom: 3.8rem !important;
   }
-
-  .fr-boss-top-ui {
-    width: min(420px, 82%) !important;
-    top: 0.65rem !important;
-    gap: 0.25rem !important;
-  }
-
-  .fr-boss-hp-frame-wrap {
-    height: 34px !important;
-    padding: 0.48rem 0.9rem !important;
-  }
-
-  .fr-boss-top-ui .fr-boss-difficulty-runes {
-    transform: scale(0.78) !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-    bottom: -3.35rem !important;
-    width: 94% !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-    max-height: 120px !important;
-  }
-}
-
-/* ============================================================
-   Boss Composition Lock
-   Keeps current height, fixes visual grouping only
-   ============================================================ */
-
-/* Do not change the boss panel height here */
-.fr-boss-cinematic-card {
-  overflow: visible !important;
-}
-
-/* Top composition: life bar first, difficulty below */
-.fr-boss-top-ui {
-  position: absolute !important;
-  top: 1rem !important;
-  left: 50% !important;
-  right: auto !important;
-  width: min(540px, 62%) !important;
-  transform: translateX(-50%) !important;
-
-  display: grid !important;
-  grid-template-columns: 1fr !important;
-  justify-items: center !important;
-  gap: 0.35rem !important;
-
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  pointer-events: none !important;
-}
-
-.fr-boss-top-ui > * {
-  pointer-events: auto !important;
-}
-
-.fr-boss-top-ui .fr-boss-life-frame {
-  order: 1 !important;
-  width: 100% !important;
-  position: relative !important;
-  inset: auto !important;
-  transform: none !important;
-}
-
-.fr-boss-top-ui .fr-boss-difficulty-runes {
-  order: 2 !important;
-  position: relative !important;
-  inset: auto !important;
-  transform: scale(0.86) !important;
-  transform-origin: center !important;
-}
-
-/* Life bar frame uses the Django-provided URL */
-.fr-boss-hp-frame-wrap {
-  position: relative !important;
-  height: 44px !important;
-  padding: 0.58rem 1.35rem !important;
-  isolation: isolate !important;
-  overflow: visible !important;
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
-.fr-boss-hp-frame-wrap::after {
-  content: "" !important;
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 8 !important;
-  pointer-events: none !important;
-
-  background-image: var(--boss-life-frame) !important;
-  background-size: 100% 100% !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-
-  opacity: 1 !important;
-  filter:
-    drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.5))
-    drop-shadow(0 0 18px rgba(0, 0, 0, 0.85));
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-bar {
-  position: relative !important;
-  z-index: 3 !important;
-  height: 100% !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  overflow: hidden !important;
-  background: rgba(0, 0, 0, 0.88) !important;
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-fill {
-  width: var(--boss-hp-percent, 100%) !important;
-  height: 100% !important;
-  border-radius: inherit !important;
-  background: linear-gradient(90deg, #720707, #d92318 48%, #ff9337) !important;
-}
-
-/* Remove all possible CSS boxes behind the nameplate */
-.fr-boss-nameplate-lockup,
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup,
-.fr-boss-nameplate-lockup::before,
-.fr-boss-nameplate-lockup::after {
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  border: 0 !important;
-  outline: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  filter: none !important;
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-  padding: 0 !important;
-  border-radius: 0 !important;
-}
-
-/* Keep only image glow */
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  filter:
-    drop-shadow(0 0 14px rgb(var(--dungeon-rgb) / 0.58))
-    drop-shadow(0 0 34px rgba(0, 0, 0, 0.9)) !important;
-}
-
-/* ============================================================
-   Boss Asset Composition Fix
-   Uses real 3:1 boss nameplate and life bar frame proportions.
-   Does NOT change boss panel height.
-   ============================================================ */
-
-/* ------------------------------------------------------------
-   Top stack: HP frame on top, difficulty below
-   ------------------------------------------------------------ */
-
-.fr-boss-top-ui {
-  position: absolute !important;
-  top: 0.9rem !important;
-  left: 50% !important;
-  right: auto !important;
-  z-index: 40 !important;
-
-  width: min(620px, 68%) !important;
-  transform: translateX(-50%) !important;
-
-  display: grid !important;
-  grid-template-columns: 1fr !important;
-  justify-items: center !important;
-  align-items: center !important;
-  gap: 0.15rem !important;
-
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  pointer-events: none !important;
-}
-
-.fr-boss-top-ui > * {
-  pointer-events: auto !important;
-}
-
-.fr-boss-top-ui .fr-boss-life-frame {
-  order: 1 !important;
-  width: 100% !important;
-  max-width: 620px !important;
-  position: relative !important;
-  inset: auto !important;
-  transform: none !important;
-  margin: 0 !important;
-}
-
-.fr-boss-top-ui .fr-boss-difficulty-runes {
-  order: 2 !important;
-  position: relative !important;
-  inset: auto !important;
-  margin-top: -0.8rem !important;
-  transform: scale(0.82) !important;
-  transform-origin: center !important;
-}
-
-/* ------------------------------------------------------------
-   Life bar frame
-   The PNG is 2048x682, so the frame layer needs real height.
-   The HP fill is a thinner track centered inside it.
-   ------------------------------------------------------------ */
-
-.fr-boss-hp-frame-wrap {
-  --boss-life-frame: url("/static/fantasy_roles/img/frames/life_bar.png");
-
-  position: relative !important;
-  width: 100% !important;
-  height: clamp(78px, 8.5vw, 118px) !important;
-  padding: 0 !important;
-  margin: 0 !important;
-
-  display: grid !important;
-  place-items: center !important;
-
-  isolation: isolate !important;
-  overflow: visible !important;
-
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
-/* Decorative frame image, drawn at its intended wide ratio */
-.fr-boss-hp-frame-wrap::after {
-  content: "" !important;
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 8 !important;
-  pointer-events: none !important;
-
-  background-image: var(--boss-life-frame) !important;
-  background-repeat: no-repeat !important;
-  background-position: center !important;
-  background-size: contain !important;
-
-  opacity: 1 !important;
-  filter:
-    drop-shadow(0 0 10px rgb(var(--dungeon-rgb) / 0.5))
-    drop-shadow(0 0 18px rgba(0, 0, 0, 0.86));
-}
-
-/* Remove fallback outline from earlier attempts */
-.fr-boss-hp-frame-wrap::before {
-  content: none !important;
-  display: none !important;
-}
-
-/* Actual HP track centered inside the decorative frame */
-.fr-boss-hp-frame-wrap .fr-boss-hp-bar {
-  position: relative !important;
-  z-index: 3 !important;
-
-  width: 68% !important;
-  height: clamp(18px, 2.2vw, 28px) !important;
-
-  overflow: hidden !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-
-  background:
-    linear-gradient(180deg, rgba(4, 5, 8, 0.96), rgba(0, 0, 0, 0.98)) !important;
-
-  box-shadow:
-    inset 0 0 12px rgba(0, 0, 0, 0.95),
-    0 0 16px rgb(var(--dungeon-rgb) / 0.28) !important;
-}
-
-.fr-boss-hp-frame-wrap .fr-boss-hp-fill {
-  width: var(--boss-hp-percent, 100%) !important;
-  height: 100% !important;
-  border-radius: inherit !important;
-
-  background:
-    linear-gradient(90deg, #710707, #d92318 48%, #ff9238) !important;
-
-  box-shadow:
-    0 0 18px rgba(255, 90, 45, 0.56),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-}
-
-/* ------------------------------------------------------------
-   Nameplate: remove every CSS-made box/backdrop.
-   The PNG should float by itself.
-   ------------------------------------------------------------ */
-
-.fr-boss-cinematic-content-minimal,
-.fr-boss-cinematic-content-minimal::before,
-.fr-boss-cinematic-content-minimal::after,
-.fr-boss-nameplate-lockup,
-.fr-boss-nameplate-lockup::before,
-.fr-boss-nameplate-lockup::after,
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup,
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup::before,
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup::after {
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  border: 0 !important;
-  outline: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  filter: none !important;
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-  position: absolute !important;
-  left: 50% !important;
-  bottom: clamp(-4.2rem, -5vw, -3rem) !important;
-  z-index: 45 !important;
-
-  width: min(860px, 90%) !important;
-  transform: translateX(-50%) !important;
-
-  display: grid !important;
-  justify-items: center !important;
-
-  padding: 0 !important;
-  margin: 0 !important;
-  border-radius: 0 !important;
-  overflow: visible !important;
-
-  pointer-events: auto !important;
-}
-
-.fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-  display: block !important;
-
-  width: 100% !important;
-  height: auto !important;
-  max-height: clamp(135px, 15vw, 215px) !important;
-
-  object-fit: contain !important;
-
-  background: transparent !important;
-  background-color: transparent !important;
-  border: 0 !important;
-  outline: 0 !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-
-  filter:
-    drop-shadow(0 0 14px rgb(var(--dungeon-rgb) / 0.58))
-    drop-shadow(0 0 34px rgba(0, 0, 0, 0.9)) !important;
 }
 
 /* Keep the bottom overlay subtle so it does not look like a nameplate box */
@@ -7620,41 +6246,9 @@
     ) !important;
 }
 
-/* Mobile */
-@media (max-width: 720px) {
-  .fr-boss-top-ui {
-    width: min(440px, 86%) !important;
-    top: 0.55rem !important;
-  }
-
-  .fr-boss-hp-frame-wrap {
-    height: 72px !important;
-  }
-
-  .fr-boss-hp-frame-wrap .fr-boss-hp-bar {
-    width: 66% !important;
-    height: 18px !important;
-  }
-
-  .fr-boss-top-ui .fr-boss-difficulty-runes {
-    margin-top: -0.65rem !important;
-    transform: scale(0.74) !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate-lockup {
-    width: 96% !important;
-    bottom: -3.5rem !important;
-  }
-
-  .fr-boss-cinematic-content-minimal .fr-boss-nameplate {
-    max-height: 120px !important;
-  }
-}
-
 /* ============================================================
    Boss Encounter V2 Composition
-   Isolated from old boss CSS selectors.
-   Keeps current boss card height.
+   Active boss HUD; the older HP/nameplate composition was retired.
    ============================================================ */
 
 /* Keep card height as currently working. Do not override min-height here. */
@@ -7703,7 +6297,7 @@
   border-right: 2px solid rgba(255, 226, 154, 0.56);
 }
 
-/* Make the artwork less covered by old overlays */
+/* Keep the artwork visible beneath the HUD. */
 .fr-boss-cinematic-card::after {
   background:
     linear-gradient(
@@ -7890,9 +6484,7 @@
     inset 0 0 10px rgba(0, 0, 0, 0.55) !important;
 }
 
-/* ------------------------------------------------------------
-   Nameplate: use the PNG, but isolate it from old CSS
-   ------------------------------------------------------------ */
+/* Nameplate: float the PNG over the bottom edge. */
 
 .fr-boss-nameplate-float-v2 {
   position: absolute !important;
@@ -7927,8 +6519,7 @@
   display: none !important;
 }
 
-/* This is intentionally NOT .fr-boss-nameplate,
-   so the old CSS cannot style it. */
+/* V2 nameplate image, separate from the retired composition. */
 .fr-boss-nameplate-img-v2 {
   display: block !important;
 
@@ -10897,10 +9488,6 @@
     padding: 0.12rem 0.25rem !important;
     pointer-events: auto !important;
     scrollbar-width: none;
-  }
-
-  .fr-boss-status-strip-v2::-webkit-scrollbar {
-    display: none;
   }
 
   .fr-boss-status-strip-v2 .fr-combat-chip {

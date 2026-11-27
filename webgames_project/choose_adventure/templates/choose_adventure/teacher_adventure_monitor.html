@@ -28,6 +28,9 @@ Adventure Log · {{ adventure_run.story.title }}
 
 
     <div class="cya-monitor-actions">
+      <a class="app-btn" href="{% url 'sessions:teacher_session_report' session.join_code %}">Session analytics</a>
+      <a class="app-btn" href="{% url 'choose_adventure:export_reports' session.join_code %}">Export student work (CSV)</a>
+      <a class="app-btn" href="{% url 'sessions:teacher_recovery' session.join_code %}">Help a student rejoin</a>
 
       <a
         class="app-btn"

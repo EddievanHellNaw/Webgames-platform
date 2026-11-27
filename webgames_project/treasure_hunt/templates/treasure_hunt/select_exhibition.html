@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Choose a Treasure Hunt{% endblock %}
+{% block game_theme_css %}
+<link rel="stylesheet" href="{% static 'treasure_hunt/css/treasure_hunt.css' %}">
+{% endblock %}
+{% block content %}
+<main class="th-shell th-setup">
+  <header class="th-hero th-hero-compact">
+    <p class="th-eyebrow">Teacher / Activity Setup</p>
+    <h1>Choose an exhibition</h1>
+    <p>Each class session visits one museum exhibition. You can add more exhibitions in Django Admin.</p>
+  </header>
+  {% if exhibitions %}
+  <div class="th-setup-grid">
+    {% for exhibition in exhibitions %}
+    <article class="th-teacher-card">
+      <span class="th-kicker">Available exhibition</span>
+      <h2>{{ exhibition.title }}</h2>
+      <p>{{ exhibition.subtitle }}</p>
+      <p class="th-muted">{{ exhibition.exhibits.count }} exhibits · {{ exhibition.questions.count }} questions</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="exhibition_id" value="{{ exhibition.pk }}">
+        <button class="th-action" type="submit">Create session</button>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+    <section class="th-teacher-card"><h2>No exhibitions yet</h2>
+      <p>Run <code>python manage.py seed_treasure_jobs</code>, then refresh.</p>
+    </section>
+  {% endif %}
+</main>
+{% endblock %}

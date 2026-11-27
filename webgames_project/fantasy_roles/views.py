@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from games.models import GameTemplate
 from sessions.models import GameSession, Participant
+from sessions.reporting import report_csv, write_report_row
 
 from .forms import PlayerCharacterForm
 from .services import generate_dungeon_run
@@ -42,6 +43,8 @@ from .models import (
 # Student identity / access helpers
 # ============================================================
 def get_student_participant(request, session):
+    if session.status == GameSession.Status.ENDED:
+        return None
     participant_id = request.session.get("participant_id")
 
     if not participant_id:
@@ -5305,6 +5308,67 @@ def teacher_dungeon_setup(request, join_code):
             "room_attempt_log": room_attempt_log,
         },
     )
+
+@login_required
+def export_reports(request, join_code):
+    """Export each student's authored room actions and language responses."""
+    session = get_object_or_404(
+        GameSession,
+        join_code=join_code,
+        teacher=request.user,
+        game_template__code=GameTemplate.GameCode.FANTASY_ROLES,
+    )
+    response, writer = report_csv("fantasy_roles", join_code, [
+        "Student", "Character", "Party", "Dungeon", "Room", "Action type",
+        "Student action", "Language prompt", "Language response", "Result",
+    ])
+    party_names = dict(
+        PartyMember.objects.filter(party__session=session).values_list("character_id", "party__name")
+    )
+    work_by_character = {}
+    attempts = RoomAttempt.objects.filter(
+        character__session=session, room__run__party__session=session,
+    ).select_related("room", "room__run__dungeon").order_by("created_at", "id")
+    for attempt in attempts:
+        work_by_character.setdefault(attempt.character_id, []).append((attempt.created_at, "room", attempt))
+    boss_actions = BossActionLog.objects.filter(
+        actor_type=BossActionLog.ActorType.PLAYER,
+        character__session=session,
+        encounter__run__party__session=session,
+    ).select_related("encounter__boss", "encounter__run__dungeon").order_by("created_at", "id")
+    for action in boss_actions:
+        work_by_character.setdefault(action.character_id, []).append((action.created_at, "boss", action))
+    characters = {
+        character.participant_id: character
+        for character in PlayerCharacter.objects.filter(session=session)
+    }
+    for participant in session.participants.order_by("joined_at"):
+        character = characters.get(participant.pk)
+        if character is None:
+            write_report_row(writer, [participant.display_name, "", "", "", "", "Not started", "", "", "", ""])
+            continue
+        work = sorted(work_by_character.get(character.pk, []), key=lambda entry: entry[0]) or [(None, None, None)]
+        for _, kind, item in work:
+            if kind == "boss":
+                write_report_row(writer, [
+                    participant.display_name, character.character_name, party_names.get(character.pk, ""),
+                    item.encounter.run.dungeon.name, item.encounter.boss.normal_name,
+                    f"Boss: {item.get_action_type_display()}", "",
+                    item.production_prompt, item.production_response, item.result_text,
+                ])
+                continue
+            write_report_row(writer, [
+                participant.display_name, character.character_name, party_names.get(character.pk, ""),
+                item.room.run.dungeon.name if item else "",
+                item.room.name if item else "",
+                item.get_action_type_display() if item else "No actions",
+                item.action_text if item else "",
+                item.production_prompt if item else "",
+                item.production_response if item else "",
+                item.result_text if item else "",
+            ])
+    return response
+
 
 @login_required
 def teacher_dungeon_monitor_panel(request, join_code):

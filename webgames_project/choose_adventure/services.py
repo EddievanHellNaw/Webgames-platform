@@ -192,6 +192,14 @@ def automatic_route_matches(route, team):
     ):
         return False
 
+    scores = team.weight_scores or {}
+    for condition in route.weight_conditions.all():
+        value = scores.get(condition.weight.slug, 0)
+        if condition.minimum is not None and value < condition.minimum:
+            return False
+        if condition.maximum is not None and value > condition.maximum:
+            return False
+
     return True
 
 
@@ -226,6 +234,7 @@ def resolve_automatic_stations(team):
             .select_related(
                 "target_station",
             )
+            .prefetch_related("weight_conditions__weight")
             .order_by(
                 "-priority",
                 "id",
@@ -385,6 +394,12 @@ def submit_team_decision(
         choice.bio_horror_delta
     )
 
+    scores = dict(team.weight_scores or {})
+    for effect in choice.weight_effects.select_related("weight"):
+        key = effect.weight.slug
+        scores[key] = scores.get(key, 0) + effect.value
+    team.weight_scores = scores
+
     # --------------------------------------------------------
     # Flags
     # --------------------------------------------------------
@@ -431,6 +446,7 @@ def submit_team_decision(
             "sci_fi_score",
             "cyberpunk_score",
             "bio_horror_score",
+            "weight_scores",
             "story_flags",
             "current_station",
             "is_finished",
@@ -475,6 +491,8 @@ def _reset_team_state(
     team.cyberpunk_score = 0
     team.bio_horror_score = 0
 
+    team.weight_scores = {}
+
     team.story_flags = []
 
     team.is_finished = False
@@ -489,6 +507,7 @@ def _reset_team_state(
             "sci_fi_score",
             "cyberpunk_score",
             "bio_horror_score",
+            "weight_scores",
             "story_flags",
             "is_finished",
             "ending_station",
@@ -580,6 +599,12 @@ def _replay_choice(
         choice.bio_horror_delta
     )
 
+    scores = dict(team.weight_scores or {})
+    for effect in choice.weight_effects.select_related("weight"):
+        key = effect.weight.slug
+        scores[key] = scores.get(key, 0) + effect.value
+    team.weight_scores = scores
+
     # --------------------------------------------------------
     # Flags
     # --------------------------------------------------------
@@ -628,6 +653,7 @@ def _replay_choice(
             "sci_fi_score",
             "cyberpunk_score",
             "bio_horror_score",
+            "weight_scores",
             "story_flags",
             "current_station",
             "is_finished",

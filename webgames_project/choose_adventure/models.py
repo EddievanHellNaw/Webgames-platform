@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from sessions.models import GameSession, Participant
 
@@ -15,6 +16,10 @@ class AdventureStory(models.Model):
         ENGLISH_4 = 4, "English 4"
         ENGLISH_5 = 5, "English 5"
 
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="created_adventure_stories",
+    )
     title = models.CharField(max_length=150)
 
     slug = models.SlugField(
@@ -67,6 +72,25 @@ class AdventureStory(models.Model):
 
     def __str__(self):
         return f"English {self.english_level} — {self.title}"
+
+
+class StoryWeight(models.Model):
+    """A teacher-defined score tracked separately for each team in this story."""
+
+    story = models.ForeignKey(AdventureStory, on_delete=models.CASCADE, related_name="weights")
+    name = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=110)
+    description = models.CharField(max_length=240, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["story", "slug"], name="unique_story_weight_slug"),
+        ]
+
+    def __str__(self):
+        return self.name
 
 class AdventureRun(models.Model):
     session = models.OneToOneField(
@@ -155,6 +179,8 @@ class AdventureTeam(models.Model):
     bio_horror_score = models.IntegerField(
         default=0,
     )
+
+    weight_scores = models.JSONField(default=dict, blank=True)
 
     story_flags = models.JSONField(
         default=list,
@@ -410,6 +436,22 @@ class StoryChoice(models.Model):
     def __str__(self):
         return f"{self.station.title} → {self.text}"
 
+
+class StoryChoiceWeight(models.Model):
+    """Optional signed value added to a team weight when a choice card is played."""
+
+    choice = models.ForeignKey(StoryChoice, on_delete=models.CASCADE, related_name="weight_effects")
+    weight = models.ForeignKey(StoryWeight, on_delete=models.PROTECT, related_name="choice_effects")
+    value = models.SmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["choice", "weight"], name="unique_choice_weight"),
+        ]
+
+    def __str__(self):
+        return f"{self.choice.text}: {self.weight.name} {self.value:+d}"
+
 class AutomaticRoute(models.Model):
     station = models.ForeignKey(
         StoryStation,
@@ -486,6 +528,23 @@ class AutomaticRoute(models.Model):
             f"{self.station.title} → "
             f"{self.target_station.title}"
         )
+
+
+class AutomaticRouteWeight(models.Model):
+    """Optional threshold on a teacher-defined weight for an automatic route."""
+
+    route = models.ForeignKey(AutomaticRoute, on_delete=models.CASCADE, related_name="weight_conditions")
+    weight = models.ForeignKey(StoryWeight, on_delete=models.PROTECT, related_name="route_conditions")
+    minimum = models.IntegerField(null=True, blank=True)
+    maximum = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["route", "weight"], name="unique_route_weight"),
+        ]
+
+    def __str__(self):
+        return f"{self.route}: {self.weight.name}"
 
 class TeamDecision(models.Model):
     team = models.ForeignKey(

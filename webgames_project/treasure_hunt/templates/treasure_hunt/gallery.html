@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ run.exhibition.title }} · Treasure Hunt{% endblock %}
+{% block game_theme_css %}
+<link rel="stylesheet" href="{% static 'treasure_hunt/css/treasure_hunt.css' %}">
+{% endblock %}
+{% block content %}
+<main class="th-shell" id="museum-top">
+  <header class="th-hero">
+    <div class="th-hero-top">
+      <span class="th-eyebrow"><span class="th-gem" aria-hidden="true">◇</span> The Discovery Museum</span>
+      <span class="th-hero-status">Visitor: {{ participant.display_name }}</span>
+    </div>
+    <div class="th-hero-content">
+      <div>
+        <p class="th-room-label">EXHIBITION / DISCOVERY</p>
+        <h1>{{ run.exhibition.title }}</h1>
+        {% if run.exhibition.subtitle %}<p class="th-subtitle">{{ run.exhibition.subtitle }}</p>{% endif %}
+        <p class="th-intro">{{ run.exhibition.introduction }}</p>
+      </div>
+      <div class="th-museum-mark" aria-hidden="true"><span>✦</span><small>DISCOVER<br>EXPLORE<br>REPORT</small></div>
+    </div>
+    <div class="th-hero-bottom">
+      <span><span class="th-tiny-dot" aria-hidden="true"></span> {{ exhibits.count }} exhibits to explore</span>
+      <span>Tap an exhibit to read the details</span>
+    </div>
+  </header>
+
+  <section class="th-gallery" aria-labelledby="th-gallery-heading">
+    <div class="th-section-heading">
+      <div><p class="th-eyebrow">Exhibition</p><h2 id="th-gallery-heading">{{ run.exhibition.gallery_heading|default:'Explore the collection' }}</h2></div>
+      <span class="th-muted">Explore at your own pace</span>
+    </div>
+    <div class="th-exhibit-grid">
+      {% for exhibit in exhibits %}
+      <details class="th-exhibit">
+        <summary class="th-exhibit-cover">
+          <span class="th-frame">
+            <span class="th-frame-top"><span>TREASURE HUNT</span><span>NO. {{ forloop.counter|stringformat:"02d" }}</span></span>
+            <span class="th-poster-art" aria-hidden="true">{{ exhibit.icon }}</span>
+            <span class="th-poster-name">{{ exhibit.title }}</span>
+            <span class="th-poster-caption">{{ exhibit.category }}</span>
+          </span>
+          <span class="th-cover-footer">
+            <span><strong>{{ exhibit.title }}</strong><small>{{ exhibit.caption|default:exhibit.organization|default:exhibit.category }}</small></span>
+            <span class="th-expand-icon" aria-hidden="true">+</span>
+          </span>
+          <span class="th-tap-hint">Tap to read the details</span>
+        </summary>
+        <div class="th-exhibit-body">
+          {% if exhibit.introduction %}<p class="th-exhibit-summary">{{ exhibit.introduction }}</p>{% endif %}
+          {% for section in exhibit.sections.all %}
+            <section class="th-fact-group">
+              <h3>{{ section.heading }}</h3>
+              {% if section.display_style == 'BULLETS' %}
+                <ul>{% for line in section.body.splitlines %}{% if line %}<li>{{ line }}</li>{% endif %}{% endfor %}</ul>
+              {% else %}<p>{{ section.body|linebreaksbr }}</p>{% endif %}
+            </section>
+          {% endfor %}
+          {# Legacy fields remain visible for existing career galleries. New exhibits use named sections. #}
+          {% if exhibit.location %}<div class="th-fact"><span>Location</span><strong>{{ exhibit.location }}</strong></div>{% endif %}
+          {% if exhibit.salary %}<div class="th-fact"><span>Pay</span><strong>{{ exhibit.salary }}</strong></div>{% endif %}
+          {% if exhibit.schedule %}<div class="th-fact"><span>Schedule</span><strong>{{ exhibit.schedule }}</strong></div>{% endif %}
+          {% if exhibit.requirements %}<section class="th-fact-group"><h3>Requirements</h3><ul>{% for item in exhibit.requirements.splitlines %}<li>{{ item }}</li>{% endfor %}</ul></section>{% endif %}
+          {% if exhibit.responsibilities %}<section class="th-fact-group"><h3>Responsibilities</h3><ul>{% for item in exhibit.responsibilities.splitlines %}<li>{{ item }}</li>{% endfor %}</ul></section>{% endif %}
+          {% if exhibit.benefits %}<section class="th-fact-group"><h3>Benefits</h3><ul>{% for item in exhibit.benefits.splitlines %}<li>{{ item }}</li>{% endfor %}</ul></section>{% endif %}
+          {% if exhibit.extra_info %}<p class="th-extra">{{ exhibit.extra_info }}</p>{% endif %}
+        </div>
+      </details>
+      {% empty %}
+      <p>No exhibits are available yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <footer class="th-gallery-footer">
+    <span aria-hidden="true">✧</span>
+    <p>Explore the exhibits and use their clues to complete your report.</p>
+  </footer>
+</main>
+
+<details class="th-report-dock" id="investigation-report" {% if reopen_report %}open{% endif %}>
+  <summary class="th-report-toggle">
+    <span aria-hidden="true">✎</span><span>My report</span><span class="th-report-count">{{ answered_count }}/{{ question_count }}</span>
+  </summary>
+  <div class="th-report-panel">
+    <header class="th-report-heading">
+      <p class="th-eyebrow">Investigation journal</p>
+      <h2>My treasure report</h2>
+      <p>{{ run.exhibition.report_instructions|default:'Use the information from the exhibits. You can return to the gallery whenever you want.' }}</p>
+      {% if report.submitted_at %}<p class="th-confirmation" role="status">✓ Report submitted. Your answers are saved.</p>{% elif session_ended %}<p class="th-confirmation" role="status">The session has ended. Your saved answers are read-only.</p>{% endif %}
+    </header>
+    <form class="th-report-form" method="post" action="{% url 'treasure_hunt:save_report' session.join_code %}">
+      {% csrf_token %}
+      {% for item in question_rows %}
+        <div class="th-question">
+          <label for="th-answer-{{ item.question.pk }}"><span class="th-question-number">{{ forloop.counter|stringformat:"02d" }}</span> {{ item.question.prompt }}</label>
+          {% if item.question.hint %}<p class="th-question-hint">{{ item.question.hint }}</p>{% endif %}
+          <textarea id="th-answer-{{ item.question.pk }}" name="answer_{{ item.question.code }}" rows="3" maxlength="1800" placeholder="Write your answer in English..." {% if report.submitted_at or session_ended %}readonly{% endif %}>{{ item.answer }}</textarea>
+        </div>
+      {% endfor %}
+      {% if not report.submitted_at and not session_ended %}
+        <div class="th-report-actions">
+          <button class="th-action th-action-muted" name="action" value="save" type="submit">Save draft</button>
+          <button class="th-action" name="action" value="submit" type="submit" onclick="return confirm('Submit your final report? You will not be able to edit it afterwards.');">Submit report</button>
+        </div>
+      {% endif %}
+    </form>
+  </div>
+</details>
+{% endblock %}

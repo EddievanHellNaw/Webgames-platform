@@ -39,11 +39,7 @@ urlpatterns = [
         include("choose_adventure.urls"),
     ),
 
-    path(
-        "adventure/",
-        include("choose_adventure.urls"),
-    ),
-
+    path("treasure-hunt/", include("treasure_hunt.urls")),
     path("creator/", include("creator.urls")),
 ]
 

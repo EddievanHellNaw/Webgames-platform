@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Temporary recovery code{% endblock %}
+{% block content %}
+<section class="session-shell session-join-page">
+  <header class="session-hero session-hero-compact">
+    <span class="session-kicker">Teacher Access</span>
+    <h1>Code for {{ participant.display_name }}</h1>
+    <p class="session-lead">Give this code only to this student. It expires in 15 minutes and can be used once.</p>
+  </header>
+  <article class="session-panel session-form-card">
+    <div class="session-field">
+      <label for="recovery_code">Temporary recovery code</label>
+      <input id="recovery_code" type="text" value="{{ recovery_code }}" readonly onclick="this.select()" aria-label="Temporary recovery code">
+    </div>
+    <p><a href="{% url 'sessions:teacher_recovery' session.join_code %}">Back to guest recovery</a></p>
+  </article>
+</section>
+{% endblock %}

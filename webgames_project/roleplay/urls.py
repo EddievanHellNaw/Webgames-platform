@@ -40,6 +40,7 @@ urlpatterns = [
         views.teacher_monitor_status,
         name="teacher_monitor_status",
     ),
+    path("monitor/<str:join_code>/export/", views.export_reports, name="export_reports"),
 
 
     # ========================================================

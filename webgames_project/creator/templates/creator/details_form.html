@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block game_theme_css %}
+<link rel="stylesheet" href="{% static 'creator/css/creator.css' %}">
+{% endblock %}
+{% block title %}{% if activity %}Edit{% else %}Create{% endif %} {{ label }} · Creator Studio{% endblock %}
+
+{% block content %}
+<section class="creator-dashboard">
+  <header class="creator-hero">
+    <a class="creator-back-link" href="{% url 'creator:dashboard' %}">← Creator Studio</a>
+    <span class="app-kicker">{{ label }}</span>
+    <h1>{% if activity %}Edit details{% else %}New draft{% endif %}</h1>
+    <p>{% if kind == 'role-play' %}Build the situation, prepare role cards, then publish it for game setup.{% elif kind == 'treasure-hunt' %}Build an exhibition, prepare its exhibits and report questions, then publish it for game setup.{% else %}Build characters, stations, decision cards, and optional weighted outcomes before publishing.{% endif %}</p>
+  </header>
+
+  <section class="app-panel creator-editor-panel">
+    {% if activity %}
+      <div class="creator-draft-notice">{% if activity.is_active %}Published activity: available in game setup.{% else %}Draft: not available in game setup.{% endif %}{% if has_live_run %} A live session is using this activity; editing is locked until it ends.{% endif %}</div>
+    {% else %}
+      <div class="creator-draft-notice">New activities remain drafts until their game-specific content is complete.</div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" class="creator-details-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="creator-form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="creator-field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<div class="creator-form-errors">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <div class="creator-form-actions">
+        <button class="app-btn app-btn-primary" type="submit" {% if has_live_run %}disabled{% endif %}>Save details</button>
+        <a class="app-btn app-btn-secondary" href="{% url 'creator:dashboard' %}">Back to library</a>
+      </div>
+    </form>
+  </section>
+  {% if kind == 'role-play' and activity %}
+  <section class="app-panel creator-editor-panel" aria-labelledby="role-cards-heading">
+    <div class="creator-section-heading">
+      <div><span class="app-kicker">Role Play Builder</span><h2 id="role-cards-heading">Role cards</h2></div>
+      {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-primary" href="{% url 'creator:role_card_create' activity.pk %}">Add role card</a>{% endif %}
+    </div>
+    <p class="app-muted-text">{{ role_slots }} available role slot{{ role_slots|pluralize }}. Set copies to control how many students can receive each role. Uncheck Active to retire a card without deleting it.</p>
+    <div class="creator-role-list">
+      {% for card in role_cards %}
+      <article class="creator-role-item">
+        <div><strong>{{ card.name }}</strong>{% if card.character_name %} · {{ card.character_name }}{% endif %}<small>{{ card.copies_available }} cop{{ card.copies_available|pluralize:'y,ies' }} · {% if card.is_active %}Active{% else %}Inactive{% endif %}</small></div>
+        {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-secondary" href="{% url 'creator:role_card_edit' activity.pk card.pk %}">Edit card</a>{% endif %}
+      </article>
+      {% empty %}<p class="app-muted-text">No role cards yet. Add the first one to start building your activity.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="app-panel creator-editor-panel" aria-labelledby="publish-heading">
+    <span class="app-kicker">Ready for class?</span><h2 id="publish-heading">Publication</h2>
+    {% if readiness_issues %}
+      <p class="app-muted-text">Before publishing:</p>
+      <ul class="creator-checklist">{% for issue in readiness_issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+    {% else %}<p class="app-muted-text">Ready to publish. The situation will appear in Role Play game setup.</p>{% endif %}
+    <form method="post" action="{% url 'creator:role_play_publish' activity.pk %}">
+      {% csrf_token %}
+      {% if activity.is_active %}<button class="app-btn app-btn-secondary" type="submit" name="action" value="unpublish">Unpublish to edit cards</button>
+      {% else %}<button class="app-btn app-btn-primary" type="submit" name="action" value="publish" {% if readiness_issues or has_live_run %}disabled{% endif %}>Publish situation</button>{% endif %}
+    </form>
+  </section>
+  {% endif %}
+  {% if kind == 'treasure-hunt' and activity %}
+  <section class="app-panel creator-editor-panel" aria-labelledby="exhibits-heading">
+    <div class="creator-section-heading">
+      <div><span class="app-kicker">Treasure Hunt Builder</span><h2 id="exhibits-heading">Exhibits</h2></div>
+      {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-primary" href="{% url 'creator:exhibit_create' activity.pk %}">Add exhibit</a>{% endif %}
+    </div>
+    <p class="app-muted-text">Students explore active exhibits in position order. Give each exhibit any category and add your own named content sections after saving it. Turn off Active to retire an exhibit without deleting it.</p>
+    <div class="creator-role-list">
+      {% for exhibit in exhibits %}
+        <article class="creator-role-item">
+          <div><strong>{{ exhibit.title }}</strong><small>Position {{ exhibit.position }} · {% if exhibit.is_active %}Active{% else %}Inactive{% endif %}</small></div>
+          {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-secondary" href="{% url 'creator:exhibit_edit' activity.pk exhibit.pk %}">Edit exhibit</a>{% endif %}
+        </article>
+      {% empty %}<p class="app-muted-text">No exhibits yet. Add a discovery point for students to explore.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="app-panel creator-editor-panel" aria-labelledby="questions-heading">
+    <div class="creator-section-heading">
+      <div><span class="app-kicker">Student Report</span><h2 id="questions-heading">Report questions</h2></div>
+      {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-primary" href="{% url 'creator:report_question_create' activity.pk %}">Add question</a>{% endif %}
+    </div>
+    <p class="app-muted-text">Students answer these questions after exploring. Required questions must be answered before submission.</p>
+    <div class="creator-role-list">
+      {% for question in questions %}
+        <article class="creator-role-item">
+          <div><strong>{{ question.prompt }}</strong><small>Position {{ question.position }} · {% if question.required %}Required{% else %}Optional{% endif %}</small></div>
+          {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-secondary" href="{% url 'creator:report_question_edit' activity.pk question.pk %}">Edit question</a>{% endif %}
+        </article>
+      {% empty %}<p class="app-muted-text">No report questions yet.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="app-panel creator-editor-panel" aria-labelledby="treasure-publish-heading">
+    <span class="app-kicker">Ready for class?</span><h2 id="treasure-publish-heading">Publication</h2>
+    {% if readiness_issues %}
+      <p class="app-muted-text">Before publishing:</p>
+      <ul class="creator-checklist">{% for issue in readiness_issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+    {% else %}<p class="app-muted-text">Ready to publish. The exhibition will appear in Treasure Hunt game setup.</p>{% endif %}
+    <form method="post" action="{% url 'creator:treasure_hunt_publish' activity.pk %}">
+      {% csrf_token %}
+      {% if activity.is_active %}<button class="app-btn app-btn-secondary" type="submit" name="action" value="unpublish">Unpublish to edit content</button>
+      {% else %}<button class="app-btn app-btn-primary" type="submit" name="action" value="publish" {% if readiness_issues or has_live_run %}disabled{% endif %}>Publish exhibition</button>{% endif %}
+    </form>
+  </section>
+  {% endif %}
+  {% if kind == 'adventure' and activity %}
+  <section class="app-panel creator-editor-panel" aria-labelledby="weights-heading">
+    <div class="creator-section-heading"><div><span class="app-kicker">Outcome scores</span><h2 id="weights-heading">Custom weights</h2></div>
+      {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-primary" href="{% url 'creator:adventure_weight_create' activity.pk %}">Add weight</a>{% endif %}
+    </div>
+    <p class="app-muted-text">Optional. Define scores such as Trust or Courage, then assign positive or negative values to choice cards. Automatic routes can test score thresholds.</p>
+    <div class="creator-role-list">{% for weight in adventure_weights %}
+      <article class="creator-role-item"><div><strong>{{ weight.name }}</strong><small>{{ weight.description|default:'Starts at zero for each team' }}</small></div>
+      {% if not activity.is_active and not has_live_run %}<div class="creator-form-actions"><a class="app-btn app-btn-secondary" href="{% url 'creator:adventure_weight_edit' activity.pk weight.pk %}">Edit</a>
+        <form method="post" action="{% url 'creator:adventure_weight_remove' activity.pk weight.pk %}" onsubmit="return confirm('Remove this unused weight?');">{% csrf_token %}<button class="app-btn app-btn-secondary" type="submit">Remove</button></form></div>{% endif %}</article>
+    {% empty %}<p class="app-muted-text">No custom weights. Choices can still use the built-in outcome and genre scores.</p>{% endfor %}</div>
+  </section>
+  <section class="app-panel creator-editor-panel" aria-labelledby="characters-heading">
+    <div class="creator-section-heading"><div><span class="app-kicker">Team identity</span><h2 id="characters-heading">Characters</h2></div>
+      {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-primary" href="{% url 'creator:adventure_character_create' activity.pk %}">Add character</a>{% endif %}</div>
+    <div class="creator-role-list">{% for character in adventure_characters %}
+      <article class="creator-role-item"><div><strong>{{ character.name }}</strong><small>{{ character.role }} · {% if character.is_active %}Active{% else %}Inactive{% endif %}</small></div>
+        {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-secondary" href="{% url 'creator:adventure_character_edit' activity.pk character.pk %}">Edit</a>{% endif %}</article>
+    {% empty %}<p class="app-muted-text">Add at least one character for teams to choose.</p>{% endfor %}</div>
+  </section>
+  <section class="app-panel creator-editor-panel" aria-labelledby="stations-heading">
+    <div class="creator-section-heading"><div><span class="app-kicker">Story map</span><h2 id="stations-heading">Stations and endings</h2></div>
+      {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-primary" href="{% url 'creator:station_create' activity.pk %}">Add station</a>{% endif %}</div>
+    <p class="app-muted-text">Create a start station, choice stations, optional automatic routing stations, and at least one terminal ending. Link them through choice cards or routes.</p>
+    <div class="creator-role-list">{% for station in adventure_stations %}
+      <article class="creator-role-item"><div><strong>{{ station.title }}</strong><small>{{ station.get_station_type_display }} · {{ station.get_advance_mode_display }}{% if station.is_start %} · Start{% endif %}</small></div>
+        {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-secondary" href="{% url 'creator:station_edit' activity.pk station.pk %}">Edit station</a>{% endif %}</article>
+    {% empty %}<p class="app-muted-text">No stations yet. Start by creating the opening scene.</p>{% endfor %}</div>
+  </section>
+  <section class="app-panel creator-editor-panel" aria-labelledby="adventure-publish-heading">
+    <span class="app-kicker">Ready for class?</span><h2 id="adventure-publish-heading">Publication</h2>
+    {% if readiness_issues %}<p class="app-muted-text">Before publishing:</p><ul class="creator-checklist">{% for issue in readiness_issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+    {% else %}<p class="app-muted-text">Ready to publish. The story will appear in Adventure game setup.</p>{% endif %}
+    <form method="post" action="{% url 'creator:adventure_publish' activity.pk %}">{% csrf_token %}
+      {% if activity.is_active %}<button class="app-btn app-btn-secondary" type="submit" name="action" value="unpublish">Unpublish to edit</button>
+      {% else %}<button class="app-btn app-btn-primary" type="submit" name="action" value="publish" {% if readiness_issues or has_live_run %}disabled{% endif %}>Publish story</button>{% endif %}
+    </form>
+  </section>
+  {% endif %}
+  {% if activity %}
+  <section class="app-panel creator-editor-panel creator-delete-panel" aria-labelledby="delete-activity-heading">
+    <span class="app-kicker">Library management</span><h2 id="delete-activity-heading">Delete activity</h2>
+    <p class="app-muted-text">Delete this activity and its builder content if you have never used it in a session. Activities used in past sessions are kept to preserve reports and student work.</p>
+    <a class="app-btn app-btn-secondary" href="{% url 'creator:delete' kind activity.pk %}">Review deletion</a>
+  </section>
+  {% endif %}
+</section>
+{% endblock %}

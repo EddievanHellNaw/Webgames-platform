@@ -72,6 +72,7 @@ urlpatterns = [
         views.teacher_adventure_monitor,
         name="teacher_adventure_monitor",
     ),
+    path("session/<str:join_code>/monitor/export/", views.export_reports, name="export_reports"),
 
     path(
         "session/<str:join_code>/monitor/panel/",

@@ -1,22 +1,115 @@
 # Create your views here.
 import base64
+import uuid
 from io import BytesIO
 
 import qrcode
 
+from django.core import signing
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
-from django.http import HttpResponse, JsonResponse
+from django.db import IntegrityError, transaction
+from django.db.models import Count
+from django.core.paginator import Paginator
+from django.http import JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
 
+from choose_adventure.models import AdventureTeam, AdventureTeamMembership
 from games.models import GameTemplate
 from roleplay.models import RolePlayRun, RolePlaySituation
 from roleplay.services import RoleAssignmentError, assign_roles_to_run
+from treasure_hunt.models import Exhibition, TreasureHuntRun
 
 from .models import GameSession, Participant
+from .analytics import session_analytics
+
+RECOVERY_SALT = "student-guest-recovery-v1"
+RECOVERY_MAX_AGE_SECONDS = 15 * 60
+
+
+@login_required
+def teacher_session_history(request):
+    active_count = GameSession.objects.filter(
+        teacher=request.user, status=GameSession.Status.ACTIVE,
+    ).count()
+    sessions_queryset = (
+        GameSession.objects.filter(teacher=request.user)
+        .select_related("game_template")
+        .annotate(student_count=Count("participants"))
+        .order_by("-created_at", "-pk")
+    )
+    sessions = Paginator(sessions_queryset, 20).get_page(request.GET.get("page"))
+    return render(request, "sessions/teacher_session_history.html", {
+        "sessions": sessions, "active_count": active_count,
+    })
+
+
+@login_required
+@require_POST
+def teacher_end_all_sessions(request):
+    ended_count = GameSession.objects.filter(
+        teacher=request.user, status=GameSession.Status.ACTIVE,
+    ).update(status=GameSession.Status.ENDED, ended_at=timezone.now())
+    messages.success(request, f"Ended {ended_count} active session{'s' if ended_count != 1 else ''}. Reports and student work remain available.")
+    return redirect("sessions:teacher_session_history")
+
+
+@login_required
+def teacher_session_report(request, join_code):
+    session = get_object_or_404(
+        GameSession.objects.select_related("game_template"),
+        join_code=join_code, teacher=request.user,
+    )
+    return render(request, "sessions/teacher_session_report.html", {
+        "session": session, "analytics": session_analytics(session),
+    })
+
+
+@login_required
+@require_POST
+def teacher_end_session(request, join_code):
+    session = get_object_or_404(GameSession, join_code=join_code, teacher=request.user)
+    if session.status != GameSession.Status.ENDED:
+        session.status = GameSession.Status.ENDED
+        session.ended_at = timezone.now()
+        session.save(update_fields=["status", "ended_at"])
+        messages.success(request, "Session ended. Its report and student work remain available here.")
+    return redirect("sessions:teacher_session_report", join_code=join_code)
+
+
+@login_required
+def teacher_recovery(request, join_code):
+    session = get_object_or_404(GameSession, join_code=join_code, teacher=request.user)
+    return render(
+        request,
+        "sessions/teacher_recovery.html",
+        {"session": session, "participants": session.participants.order_by("joined_at", "pk")},
+    )
+
+
+@login_required
+@require_POST
+@never_cache
+def teacher_recovery_code(request, join_code, participant_id):
+    session = get_object_or_404(GameSession, join_code=join_code, teacher=request.user)
+    participant = get_object_or_404(Participant, pk=participant_id, session=session)
+    if session.status == GameSession.Status.ENDED:
+        return redirect("sessions:teacher_lobby", join_code=join_code)
+    participant.recovery_nonce = uuid.uuid4()
+    participant.save(update_fields=["recovery_nonce"])
+    code = signing.dumps(
+        {"session": session.pk, "participant": participant.pk, "nonce": str(participant.recovery_nonce)},
+        salt=RECOVERY_SALT,
+    )
+    return render(
+        request,
+        "sessions/teacher_recovery_code.html",
+        {"session": session, "participant": participant, "recovery_code": code},
+    )
 
 
 
@@ -79,6 +172,36 @@ def create_session(request, game_id):
         )
 
     # -----------------------------------------------
+    # TREASURE HUNT: teacher chooses an exhibition.
+    # -----------------------------------------------
+    if game_template.code == GameTemplate.GameCode.TREASURE_HUNT:
+        exhibitions = (
+            Exhibition.objects.filter(is_active=True)
+            .prefetch_related("exhibits", "questions")
+        )
+        if request.method == "POST":
+            exhibition = get_object_or_404(
+                Exhibition, pk=request.POST.get("exhibition_id"), is_active=True
+            )
+            if not exhibition.exhibits.filter(is_active=True).exists() or not exhibition.questions.exists():
+                messages.error(request, "That exhibition needs exhibits and report questions.")
+                return redirect("sessions:create_session", game_id=game_template.pk)
+            with transaction.atomic():
+                session = GameSession.objects.create(
+                    teacher=request.user,
+                    game_template=game_template,
+                    title=f"{exhibition.title} - Treasure Hunt",
+                    current_step="waiting",
+                )
+                TreasureHuntRun.objects.create(game_session=session, exhibition=exhibition)
+            return redirect("sessions:teacher_lobby", join_code=session.join_code)
+        return render(
+            request,
+            "treasure_hunt/select_exhibition.html",
+            {"game_template": game_template, "exhibitions": exhibitions},
+        )
+
+    # -----------------------------------------------
     # OTHER GAMES
     # Keep the existing behavior.
     # -----------------------------------------------
@@ -92,44 +215,6 @@ def create_session(request, game_id):
     return redirect(
         "sessions:teacher_lobby",
         join_code=session.join_code,
-    )
-
-@login_required
-def session_qr_code(request, join_code):
-    session = get_object_or_404(
-        GameSession,
-        join_code=join_code,
-        teacher=request.user,
-    )
-
-    join_url = request.build_absolute_uri(
-        reverse(
-            "sessions:join_session",
-            args=[session.join_code],
-        )
-    )
-
-    qr = qrcode.QRCode(
-        version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
-        box_size=10,
-        border=4,
-    )
-
-    qr.add_data(join_url)
-    qr.make(fit=True)
-
-    image = qr.make_image(
-        fill_color="black",
-        back_color="white",
-    )
-
-    buffer = BytesIO()
-    image.save(buffer, format="PNG")
-
-    return HttpResponse(
-        buffer.getvalue(),
-        content_type="image/png",
     )
 
 @login_required
@@ -174,6 +259,12 @@ def teacher_lobby(request, join_code):
                 )
 
 
+    if (
+        session.game_template.code == GameTemplate.GameCode.TREASURE_HUNT
+        and session.status == GameSession.Status.ACTIVE
+    ):
+        return redirect("treasure_hunt:teacher_monitor", join_code=session.join_code)
+
     # ============================================================
     # Shared join information
     # ============================================================
@@ -194,6 +285,7 @@ def teacher_lobby(request, join_code):
 
     roleplay_run = None
     adventure_run = None
+    treasure_run = None
 
 
     # ------------------------------------------------------------
@@ -226,6 +318,13 @@ def teacher_lobby(request, join_code):
             None,
         )
 
+    elif session.game_template.code == GameTemplate.GameCode.TREASURE_HUNT:
+        treasure_run = (
+            TreasureHuntRun.objects.select_related("exhibition")
+            .filter(game_session=session)
+            .first()
+        )
+
     # ============================================================
     # Render shared lobby
     # ============================================================
@@ -241,6 +340,7 @@ def teacher_lobby(request, join_code):
             # Game-specific context
             "roleplay_run": roleplay_run,
             "adventure_run": adventure_run,
+            "treasure_run": treasure_run,
         },
     )
 
@@ -353,6 +453,19 @@ def start_session(request, join_code):
             )
 
     # ------------------------------------------------
+    # TREASURE HUNT
+    # ------------------------------------------------
+    elif session.game_template.code == GameTemplate.GameCode.TREASURE_HUNT:
+        if not TreasureHuntRun.objects.filter(game_session=session).exists():
+            messages.error(request, "Choose an exhibition before starting.")
+            return redirect("sessions:teacher_lobby", join_code=session.join_code)
+        session.status = GameSession.Status.ACTIVE
+        session.current_step = "museum_gallery"
+        if not session.started_at:
+            session.started_at = timezone.now()
+        session.save(update_fields=["status", "current_step", "started_at"])
+
+    # ------------------------------------------------
     # CHOOSE YOUR OWN ADVENTURE
     # ------------------------------------------------
 
@@ -422,63 +535,95 @@ def join_session(request, join_code):
         join_code=join_code,
     )
 
+    # A browser that already joined may return without creating another player.
+    # Scope the saved participant ID to this session before trusting it.
+    participant_id = request.session.get("participant_id")
+    if participant_id and Participant.objects.filter(
+        id=participant_id, session=session
+    ).exists():
+        if session.status == GameSession.Status.LOBBY:
+            return redirect("sessions:student_waiting_room", join_code=join_code)
+        if session.status == GameSession.Status.ACTIVE:
+            return redirect_to_game_step(session)
+
     join_error = None
 
-    # ============================================================
-    # 1. ENDED SESSION
-    # ============================================================
-    # Once a session has explicitly ended, nobody should be able
-    # to join or rejoin it.
-    # ============================================================
-
-    if session.status == GameSession.Status.ENDED:
-        return render(
-            request,
-            "sessions/join_session.html",
-            {
-                "session": session,
-                "join_error": "This session has ended.",
-                "join_closed": True,
-                "rejoin_only": False,
-            },
-        )
-
-    # ============================================================
-    # 2. CHECK BROWSER SESSION
-    # ============================================================
-    # If this browser already belongs to a participant in this
-    # GameSession, send them straight back into the session.
-    #
-    # This handles the normal case where a student:
-    # - closes the tab
-    # - closes the browser
-    # - loses connection
-    # - scans the QR code again
-    # ============================================================
-
-    participant_id = request.session.get("participant_id")
-
-    if participant_id:
-        existing_browser_participant = (
-            Participant.objects
-            .filter(
-                id=participant_id,
-                session=session,
+    if request.method == "POST" and request.POST.get("action") == "recover":
+        try:
+            payload = signing.loads(
+                request.POST.get("recovery_code", "").strip(),
+                salt=RECOVERY_SALT,
+                max_age=RECOVERY_MAX_AGE_SECONDS,
             )
-            .first()
-        )
+        except signing.BadSignature:
+            join_error = "That recovery code is invalid or has expired. Ask your teacher for a new one."
+        else:
+            if not isinstance(payload, dict) or payload.get("session") != session.pk:
+                join_error = "That recovery code does not belong to this game."
+            elif session.status == GameSession.Status.ENDED:
+                join_error = "This game has ended."
+            else:
+                with transaction.atomic():
+                    participant = Participant.objects.select_for_update().filter(
+                        pk=payload.get("participant"), session=session
+                    ).first()
+                    if participant is None or payload.get("nonce") != str(participant.recovery_nonce):
+                        join_error = "That recovery code has already been used or replaced. Ask your teacher for a new one."
+                    else:
+                        participant.recovery_nonce = uuid.uuid4()
+                        participant.save(update_fields=["recovery_nonce"])
+                if not join_error:
+                    request.session["participant_id"] = participant.pk
+                    if session.status == GameSession.Status.ACTIVE:
+                        return redirect_to_game_step(session)
+                    return redirect("sessions:student_waiting_room", join_code=join_code)
 
-        if existing_browser_participant:
-            return redirect(
-                "sessions:student_waiting_room",
-                join_code=session.join_code,
+    allow_new_join = session.status == GameSession.Status.LOBBY or (
+        session.status == GameSession.Status.ACTIVE
+        and session.game_template.code in {
+            GameTemplate.GameCode.FANTASY_ROLES,
+            GameTemplate.GameCode.TREASURE_HUNT,
+            GameTemplate.GameCode.CHOOSE_ADVENTURE,
+        }
+    )
+
+    if session.status == GameSession.Status.ACTIVE and not allow_new_join:
+        join_error = join_error or "This game has already started. Ask your teacher for a recovery code if you joined earlier."
+    elif session.status == GameSession.Status.ENDED:
+        join_error = join_error or "This game has ended."
+
+    # An Adventure player must have a team before reaching the game screen.
+    if allow_new_join and session.game_template.code == GameTemplate.GameCode.CHOOSE_ADVENTURE and session.status == GameSession.Status.ACTIVE:
+        if not AdventureTeam.objects.filter(adventure_run__session=session).exists():
+            allow_new_join = False
+            join_error = join_error or "Ask your teacher to set up teams before joining."
+
+    # -----------------------------------------------
+    # ROLE PLAY CAPACITY
+    # -----------------------------------------------
+
+    if session.game_template.code == GameTemplate.GameCode.ROLE_PLAY and session.status == GameSession.Status.LOBBY:
+
+        try:
+            run = session.roleplay_run
+
+            role_capacity = run.situation.total_role_slots
+            participant_count = session.participants.count()
+
+            if participant_count >= role_capacity:
+                allow_new_join = False
+                join_error = (
+                    "All available roles for this situation "
+                    "have already been claimed."
+                )
+
+        except RolePlayRun.DoesNotExist:
+            allow_new_join = False
+            join_error = (
+                "This Role Play session is not configured correctly."
             )
 
-    # ============================================================
-    # 3. PROCESS STUDENT ENTRY / RE-ENTRY
-    # ============================================================
-
-    if request.method == "POST":
+    if request.method == "POST" and request.POST.get("action") != "recover" and allow_new_join and not join_error:
 
         display_name = request.POST.get(
             "display_name",
@@ -490,121 +635,47 @@ def join_session(request, join_code):
             "",
         ).strip()
 
-        # --------------------------------------------------------
-        # Try to recover an existing participant by Student ID.
-        # --------------------------------------------------------
-        #
-        # This is the fallback when the browser no longer has the
-        # participant_id cookie/session information.
-        # --------------------------------------------------------
-
-        existing_participant = None
-
-        if student_id:
-            existing_participant = (
-                Participant.objects
-                .filter(
-                    session=session,
-                    student_id=student_id,
-                )
-                .first()
+        if not display_name:
+            join_error = "Please enter your name."
+        elif student_id and Participant.objects.filter(
+            session=session, student_id=student_id
+        ).exists():
+            join_error = (
+                "This Student ID is already in the game. Reopen it in the "
+                "same browser or ask your teacher for help."
             )
-
-        if existing_participant:
-
-            request.session["participant_id"] = existing_participant.id
-            request.session.modified = True
-
-            return redirect(
-                "sessions:student_waiting_room",
-                join_code=session.join_code,
-            )
-
-        # ========================================================
-        # ACTIVE SESSION
-        # ========================================================
-        # The roster is locked after Start.
-        #
-        # Existing students may rejoin.
-        # Brand-new participants may NOT be created.
-        # ========================================================
-
-        if session.status == GameSession.Status.ACTIVE:
-
-            if not student_id:
-                join_error = (
-                    "This activity has already started. "
-                    "Enter the same Student ID you used when you joined "
-                    "to return to your activity."
-                )
-            else:
-                join_error = (
-                    "We could not find a participant with that Student ID "
-                    "in this session. Check the ID and try again."
-                )
-
-        # ========================================================
-        # LOBBY SESSION
-        # ========================================================
-
-        elif session.status == GameSession.Status.LOBBY:
-
-            if not display_name:
-                join_error = "Please enter your name."
-
-            # ----------------------------------------------------
-            # ROLE PLAY CAPACITY
-            # ----------------------------------------------------
-
-            elif (
-                session.game_template.code
-                == GameTemplate.GameCode.ROLE_PLAY
-            ):
-
-                try:
-                    run = session.roleplay_run
-
-                    role_capacity = run.situation.total_role_slots
-                    participant_count = session.participants.count()
-
-                    if participant_count >= role_capacity:
-                        join_error = (
-                            "All available roles for this situation "
-                            "have already been claimed."
-                        )
-
-                except RolePlayRun.DoesNotExist:
-                    join_error = (
-                        "This Role Play session is not configured correctly."
+        else:
+            try:
+                # The unique constraint also protects against concurrent joins.
+                with transaction.atomic():
+                    participant = Participant.objects.create(
+                        session=session,
+                        display_name=display_name,
+                        student_id=student_id,
                     )
-
-            # ----------------------------------------------------
-            # CREATE NEW PARTICIPANT
-            # ----------------------------------------------------
-
-            if not join_error:
-
-                participant = Participant.objects.create(
-                    session=session,
-                    display_name=display_name,
-                    student_id=student_id,
-                )
-
+                    if session.status == GameSession.Status.ACTIVE and session.game_template.code == GameTemplate.GameCode.CHOOSE_ADVENTURE:
+                        team = (
+                            AdventureTeam.objects.select_for_update()
+                            .filter(adventure_run__session=session)
+                            .annotate(member_count=Count("memberships"))
+                            .order_by("member_count", "sort_order", "pk")
+                            .first()
+                        )
+                        if team is None:
+                            raise ValueError("No team is available for this game.")
+                        AdventureTeamMembership.objects.create(team=team, participant=participant)
+            except IntegrityError:
+                join_error = "That Student ID is already in use in this game."
+            except ValueError as exc:
+                join_error = str(exc)
+            else:
                 request.session["participant_id"] = participant.id
-                request.session.modified = True
-
+                if session.status == GameSession.Status.ACTIVE:
+                    return redirect_to_game_step(session)
                 return redirect(
                     "sessions:student_waiting_room",
                     join_code=session.join_code,
                 )
-
-    # ============================================================
-    # 4. DISPLAY JOIN / REJOIN SCREEN
-    # ============================================================
-
-    rejoin_only = (
-        session.status == GameSession.Status.ACTIVE
-    )
 
     return render(
         request,
@@ -612,10 +683,10 @@ def join_session(request, join_code):
         {
             "session": session,
             "join_error": join_error,
-            "join_closed": False,
-            "rejoin_only": rejoin_only,
+            "join_closed": not allow_new_join,
         },
     )
+
 
 def student_waiting_room(request, join_code):
     session = get_object_or_404(GameSession, join_code=join_code)
@@ -629,6 +700,9 @@ def student_waiting_room(request, join_code):
         id=participant_id,
         session=session,
     )
+
+    if session.status == GameSession.Status.ENDED:
+        return redirect("sessions:join_session", join_code=join_code)
 
     if session.status == GameSession.Status.ACTIVE:
         return redirect_to_game_step(session)
@@ -713,6 +787,13 @@ def get_game_step_url(session):
             )
 
     # -----------------------------------------------
+    # TREASURE HUNT
+    # -----------------------------------------------
+    if session.game_template.code == GameTemplate.GameCode.TREASURE_HUNT:
+        if session.current_step == "museum_gallery":
+            return reverse("treasure_hunt:student_gallery", args=[session.join_code])
+
+    # -----------------------------------------------
     # FALLBACK
     # -----------------------------------------------
 
@@ -742,4 +823,31 @@ def generate_qr_code(data):
     encoded = base64.b64encode(image_png).decode("utf-8")
     return f"data:image/png;base64,{encoded}"
 
+def session_qr_code(request, join_code):
+    """
+    Generate a QR code that directs students
+    to the session's joining page.
+    """
+
+    session = get_object_or_404(
+        GameSession,
+        join_code=join_code
+    )
+
+    join_url = request.build_absolute_uri(
+        reverse(
+            "sessions:join_session",
+            args=[session.join_code]
+        )
+    )
+
+    qr = qrcode.make(join_url)
+
+    buffer = BytesIO()
+    qr.save(buffer, format="PNG")
+
+    return HttpResponse(
+        buffer.getvalue(),
+        content_type="image/png"
+    )
 

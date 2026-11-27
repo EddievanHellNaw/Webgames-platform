@@ -151,6 +151,18 @@
   </section>
 
 
+  {% if custom_weight_rows %}
+  <section class="cya-detail-panel">
+    <span class="app-kicker">Story Weights</span>
+    <div class="cya-detail-genre-grid">
+      {% for name, value in custom_weight_rows %}
+      <div><span>{{ name }}</span><strong>{{ value }}</strong></div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+
   <section class="cya-detail-panel">
 
     <span class="app-kicker">

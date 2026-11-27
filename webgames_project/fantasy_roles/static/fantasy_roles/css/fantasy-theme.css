@@ -1,3 +1,19 @@
+/*
+ * FANTASY ROLES THEME
+ *
+ * Loaded after app-theme.css by base_fantasy.html. Dungeon pages load
+ * fantasy-dungeon.css after this file; keep shared Fantasy Roles styles here.
+ *
+ * Section guide:
+ *   1. Theme tokens, shell, panels, buttons, and dashboard
+ *   2. Character creation, party setup, dungeon selection, and waiting UI
+ *   3. Shared room, boss, event, and party-board components
+ *   4. Navy/gold and feature-specific components
+ *
+ * Component rules are consolidated where the final cascade allows it.
+ * Keep responsive and state-specific rules next to their components.
+ */
+
 :root {
   --fr-bg: #03070d;
   --fr-bg-2: #07111d;
@@ -23,13 +39,15 @@
   --fr-blue-2: #12375e;
   --fr-blue-soft: rgba(23, 88, 150, 0.24);
 
-  --fr-purple: #6f5bd6;
-  --fr-purple-soft: rgba(111, 91, 214, 0.18);
+  --fr-purple: #1d5f9f;
+  --fr-purple-soft: rgba(29, 95, 159, 0.18);
 
   --fr-danger: #ff6b6b;
   --fr-success: #8ef0b0;
 
-  --fr-shadow-purple: 0 0 26px rgba(23, 88, 150, 0.2);
+  --fr-shadow-purple:
+    0 0 26px rgba(20, 80, 140, 0.18),
+    0 0 42px rgba(243, 196, 91, 0.06);
   --fr-shadow-blue:
     0 0 28px rgba(23, 88, 150, 0.22),
     0 18px 52px rgba(0, 0, 0, 0.36);
@@ -1334,18 +1352,8 @@ input[type="submit"].fr-btn {
 }
 
 @media (min-width: 760px) {
-  .fr-class-card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .fr-character-grid {
     grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr);
-  }
-}
-
-@media (min-width: 1080px) {
-  .fr-class-card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1778,13 +1786,6 @@ input[type="submit"].fr-btn {
   width: 110px;
   height: 150px;
   border-radius: 20px;
-}
-
-.fr-character-sheet-portrait img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
 }
 
 .fr-character-sheet-main h1 {
@@ -3256,21 +3257,6 @@ input[type="submit"].fr-btn {
   .fr-teacher-dungeon-actions .fr-btn {
     width: 100%;
   }
-}
-
-.fr-action-cost-note {
-  margin: 0.5rem 0;
-  border: 1px solid rgba(246, 211, 101, 0.26);
-  border-radius: 14px;
-  padding: 0.6rem 0.75rem;
-  color: var(--fr-muted);
-  background:
-    radial-gradient(circle at top left, rgba(246, 211, 101, 0.1), transparent 60%),
-    rgba(255, 255, 255, 0.04);
-}
-
-.fr-action-cost-note strong {
-  color: var(--fr-gold);
 }
 
 .fr-action-cost-note {
@@ -5070,117 +5056,10 @@ input[type="submit"].fr-btn {
   }
 }
 
-/* ============================================================
-   Room entry / failure story modal
-   ============================================================ */
-
-.fr-room-story-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9998;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background:
-    radial-gradient(circle at center, rgba(246, 211, 101, 0.12), transparent 44%),
-    rgba(2, 4, 12, 0.78);
-  backdrop-filter: blur(8px);
-}
-
-.fr-room-story-overlay[hidden] {
-  display: none !important;
-}
-
-.fr-room-story-card {
-  width: min(94vw, 720px);
-  max-height: 88vh;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(220px, 0.9fr) minmax(260px, 1.1fr);
-  border: 1px solid rgba(246, 211, 101, 0.42);
-  border-radius: 28px;
-  background:
-    radial-gradient(circle at top, rgba(246, 211, 101, 0.12), transparent 58%),
-    linear-gradient(180deg, rgba(22, 16, 34, 0.97), rgba(8, 10, 20, 0.98));
-  box-shadow:
-    0 0 42px rgba(246, 211, 101, 0.14),
-    0 26px 70px rgba(0, 0, 0, 0.5);
-  animation: fr-boss-pop-in 260ms ease-out both;
-}
-
-.fr-room-story-image-wrap {
-  min-height: 320px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: rgba(0, 0, 0, 0.34);
-}
-
-.fr-room-story-image-wrap img {
-  width: 100%;
-  height: 100%;
-  min-height: 320px;
-  object-fit: cover;
-  object-position: center center;
-}
-
-.fr-room-story-image-wrap span {
-  color: var(--fr-gold);
-  font-size: 4rem;
-  text-shadow: 0 0 24px rgba(246, 211, 101, 0.3);
-}
-
-.fr-room-story-body {
-  padding: 1rem;
-  display: grid;
-  align-content: center;
-}
-
-.fr-room-story-body h2 {
-  margin: 0.25rem 0 0.65rem;
-  color: var(--fr-text);
-  font-size: clamp(1.5rem, 4vw, 2.3rem);
-}
-
-.fr-room-story-body p {
-  color: var(--fr-muted);
-  line-height: 1.55;
-  margin: 0 0 0.9rem;
-}
-
-.fr-room-story-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-bottom: 0.9rem;
-}
-
-.fr-room-story-meta span {
-  border: 1px solid rgba(246, 211, 101, 0.28);
-  border-radius: 999px;
-  padding: 0.3rem 0.55rem;
-  color: var(--fr-gold);
-  background: rgba(255, 255, 255, 0.055);
-  font-size: 0.82rem;
-}
-
-@media (max-width: 720px) {
-  .fr-room-story-card {
-    grid-template-columns: 1fr;
-  }
-
-  .fr-room-story-image-wrap,
-  .fr-room-story-image-wrap img {
-    min-height: 220px;
-  }
-}
+/* Room story overlay is scoped to the ID used by the dungeon template. */
 
 /* ============================================================
-   Room story modal visibility override
-   Put this at the very bottom of fantasy-theme.css
-   ============================================================ */
-/* ============================================================
-   Room story modal hard positioning fix
+   Room story modal and scroll lock
    ============================================================ */
 
 html.fr-modal-open,
@@ -5219,6 +5098,7 @@ body.fr-modal-open {
 #room-story-overlay .fr-room-story-card {
   position: relative !important;
   z-index: 100000 !important;
+  animation: fr-boss-pop-in 260ms ease-out both;
 
   width: min(94vw, 720px) !important;
   max-height: 88vh !important;
@@ -6294,42 +6174,6 @@ body.fr-modal-open {
   }
 }
 
-@keyframes fr-damage-pulse {
-  0% {
-    box-shadow: 0 0 0 rgba(255, 75, 94, 0);
-  }
-
-  25% {
-    transform: translateY(-2px) scale(1.02);
-    box-shadow:
-      0 0 0 3px rgba(255, 75, 94, 0.22),
-      0 0 28px rgba(255, 75, 94, 0.32);
-    border-color: rgba(255, 75, 94, 0.9);
-  }
-
-  100% {
-    box-shadow: 0 0 0 rgba(255, 75, 94, 0);
-  }
-}
-
-@keyframes fr-room-cleared-pulse {
-  0% {
-    box-shadow: 0 0 0 rgba(118, 230, 161, 0);
-  }
-
-  25% {
-    transform: translateY(-2px) scale(1.01);
-    box-shadow:
-      0 0 0 3px rgba(118, 230, 161, 0.18),
-      0 0 34px rgba(118, 230, 161, 0.26);
-    border-color: rgba(118, 230, 161, 0.85);
-  }
-
-  100% {
-    box-shadow: 0 0 0 rgba(118, 230, 161, 0);
-  }
-}
-
 @media (max-width: 620px) {
   .fr-dungeon-event-card {
     grid-template-columns: 1fr;
@@ -6344,23 +6188,6 @@ body.fr-modal-open {
 /* ============================================================
    Party-bar event popup: damage, skills, room cleared
    ============================================================ */
-
-#dungeon-event-overlay.fr-dungeon-event-overlay {
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 10060 !important;
-  display: grid !important;
-  place-items: center !important;
-  padding: 1rem !important;
-  background:
-    radial-gradient(circle at center, rgba(255, 255, 255, 0.08), transparent 42%),
-    rgba(2, 4, 12, 0.78) !important;
-  backdrop-filter: blur(8px);
-}
-
-#dungeon-event-overlay.fr-dungeon-event-overlay[hidden] {
-  display: none !important;
-}
 
 .fr-party-event-card {
   width: min(94vw, 980px);
@@ -6451,21 +6278,6 @@ body.fr-modal-open {
   min-height: 112px;
 }
 
-.fr-dungeon-event-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.fr-dungeon-event-meta span {
-  border-radius: 999px;
-  padding: 0.28rem 0.55rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--fr-muted);
-  background: rgba(255, 255, 255, 0.045);
-  font-size: 0.78rem;
-}
-
 .is-damage-pulse {
   animation: fr-damage-pulse 950ms ease-out both;
 }
@@ -6476,18 +6288,6 @@ body.fr-modal-open {
 
 .is-room-cleared-pulse {
   animation: fr-room-cleared-pulse 950ms ease-out both;
-}
-
-@keyframes fr-event-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.96);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
 }
 
 @keyframes fr-damage-pulse {
@@ -6991,10 +6791,11 @@ body.fr-boss-battle-arrival #dungeon-live-panel .fr-panel {
 }
 
 .is-boss-damage-pulse {
-  animation: fr-boss-damage-pulse 950ms ease-out both;
+  animation: fr-boss-panel-damage-pulse 950ms ease-out both;
 }
 
-@keyframes fr-boss-damage-pulse {
+/* Panel flash differs from the roster-card brightness pulse below. */
+@keyframes fr-boss-panel-damage-pulse {
   0% {
     box-shadow: 0 0 0 rgba(255, 75, 94, 0);
   }
@@ -7415,11 +7216,6 @@ body.fr-boss-battle-arrival #dungeon-live-panel .fr-panel {
   height: 2.4rem;
 }
 
-.fr-class-icon-lg {
-  width: 6rem;
-  height: 6rem;
-}
-
 .fr-class-card-title-row {
   display: flex;
   align-items: center;
@@ -7447,16 +7243,6 @@ body.fr-boss-battle-arrival #dungeon-live-panel .fr-panel {
     0 8px 18px rgba(0, 0, 0, 0.28);
 }
 
-.fr-class-icon {
-  width: 4.5rem;
-  height: 4.5rem;
-  object-fit: contain;
-  display: block;
-  filter:
-    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45))
-    drop-shadow(0 0 10px rgba(255, 211, 106, 0.18));
-}
-
 .fr-class-icon-md {
   width: 2.2rem;
   height: 2.2rem;
@@ -7475,11 +7261,9 @@ body.fr-boss-battle-arrival #dungeon-live-panel .fr-panel {
   color: rgba(255, 255, 255, 0.75);
 }
 
-/* Override patch  /*
-
-* ============================================================
-   SECTION 2 — Paste at the very bottom of fantasy-theme.css
-   This overrides repeated purple page-specific blocks later in the monolith.
+/* ============================================================
+   Navy-and-gold page-specific overrides
+   Keep these after the earlier component definitions.
    ============================================================ */
 
 .fr-dashboard-hero,
@@ -7689,17 +7473,9 @@ body.fr-boss-battle-arrival #dungeon-live-panel .fr-panel {
 
 /* ============================================================
    Guildbound Theme v1.1
-   Purple purge / navy + gold global override
-   Paste at the very bottom of the CSS file.
+   Navy-and-gold overrides for existing components.
+   Base color tokens are declared at the top of this file.
    ============================================================ */
-
-:root {
-  --fr-purple: #1d5f9f;
-  --fr-purple-soft: rgba(29, 95, 159, 0.18);
-  --fr-shadow-purple:
-    0 0 26px rgba(20, 80, 140, 0.18),
-    0 0 42px rgba(243, 196, 91, 0.06);
-}
 
 /* Main background: remove old violet bloom */
 body {
@@ -8075,12 +7851,6 @@ body {
     inset 0 0 20px rgba(0, 0, 0, 0.58);
 }
 
-.fr-stat-with-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
 .fr-png-icon {
   display: inline-block;
   object-fit: contain;
@@ -8146,11 +7916,6 @@ body {
 
 .fr-party-board-card {
   min-width: 0;
-}
-
-.fr-party-member-list {
-  display: grid;
-  gap: 0.75rem;
 }
 
 .fr-party-member-card,
@@ -8324,15 +8089,6 @@ body {
   --dungeon-accent-soft: rgba(243, 196, 91, 0.13);
   --dungeon-accent-border: rgba(243, 196, 91, 0.28);
   --dungeon-shadow: rgba(243, 196, 91, 0.12);
-
-  border-color: var(--dungeon-accent-border);
-  background:
-    radial-gradient(circle at top left, var(--dungeon-accent-soft), transparent 42%),
-    radial-gradient(circle at bottom right, rgba(20, 80, 140, 0.14), transparent 58%),
-    linear-gradient(180deg, rgba(7, 18, 33, 0.92), rgba(3, 8, 15, 0.96));
-  box-shadow:
-    0 0 24px var(--dungeon-shadow),
-    inset 0 0 26px rgba(0, 0, 0, 0.48);
 }
 
 .fr-dungeon-option-card:hover,
@@ -8344,63 +8100,12 @@ body {
     inset 0 0 28px rgba(0, 0, 0, 0.48);
 }
 
-.fr-dungeon-theme-minds-prison {
-  --dungeon-accent: #b36bff;
-  --dungeon-accent-soft: rgba(144, 72, 255, 0.22);
-  --dungeon-accent-border: rgba(179, 107, 255, 0.48);
-  --dungeon-shadow: rgba(144, 72, 255, 0.22);
-}
-
-.fr-dungeon-theme-the-castle-of-the-madman {
-  --dungeon-accent: #9ca3af;
-  --dungeon-accent-soft: rgba(120, 130, 145, 0.16);
-  --dungeon-accent-border: rgba(156, 163, 175, 0.38);
-  --dungeon-shadow: rgba(120, 130, 145, 0.18);
-}
-
-.fr-dungeon-theme-volcanic-manor {
-  --dungeon-accent: #ff6a38;
-  --dungeon-accent-soft: rgba(255, 84, 36, 0.20);
-  --dungeon-accent-border: rgba(255, 106, 56, 0.48);
-  --dungeon-shadow: rgba(255, 84, 36, 0.22);
-}
-
-.fr-dungeon-theme-corrupted-palace,
-.fr-dungeon-theme-corrupted-palace-dunesia {
-  --dungeon-accent: #e7bf73;
-  --dungeon-accent-soft: rgba(231, 191, 115, 0.20);
-  --dungeon-accent-border: rgba(231, 191, 115, 0.48);
-  --dungeon-shadow: rgba(231, 191, 115, 0.18);
-}
-
-.fr-dungeon-theme-eternal-maze {
-  --dungeon-accent: #75d67b;
-  --dungeon-accent-soft: rgba(84, 185, 96, 0.18);
-  --dungeon-accent-border: rgba(117, 214, 123, 0.42);
-  --dungeon-shadow: rgba(84, 185, 96, 0.20);
-}
-
-.fr-dungeon-theme-dr-krankens-twisted-lab {
-  --dungeon-accent: #5cc8ff;
-  --dungeon-accent-soft: rgba(92, 200, 255, 0.18);
-  --dungeon-accent-border: rgba(92, 200, 255, 0.44);
-  --dungeon-shadow: rgba(92, 200, 255, 0.20);
-}
-
 .fr-dungeon-title-lockup {
   min-width: 0;
 }
 
 .fr-dungeon-logo {
   display: block;
-  width: min(100%, 430px);
-  max-height: 92px;
-  object-fit: contain;
-  object-position: left center;
-  margin-top: 0.35rem;
-  filter:
-    drop-shadow(0 0 10px var(--dungeon-shadow))
-    drop-shadow(0 0 22px rgba(0, 0, 0, 0.4));
 }
 
 .fr-dungeon-logo-fallback {
@@ -8424,10 +8129,6 @@ body {
   border: 1px solid var(--dungeon-accent-border);
   border-radius: 999px;
   padding: 0.38rem 0.55rem;
-  background:
-    radial-gradient(circle at center, var(--dungeon-accent-soft), transparent 72%),
-    rgba(0, 0, 0, 0.28);
-  box-shadow: 0 0 14px var(--dungeon-shadow);
 }
 
 .fr-difficulty-rune {
@@ -8444,17 +8145,8 @@ body {
     drop-shadow(0 0 10px var(--dungeon-shadow));
 }
 
-.fr-dungeon-boss-tag {
-  border-color: color-mix(in srgb, var(--dungeon-accent) 45%, rgba(255, 107, 107, 0.7));
-  background:
-    linear-gradient(90deg, rgba(255, 107, 107, 0.10), transparent),
-    rgba(255, 255, 255, 0.035);
-}
-
 .fr-dungeon-click-hint {
-  color: var(--dungeon-accent);
   font-weight: 900;
-  text-shadow: 0 0 10px var(--dungeon-shadow);
 }
 
 @media (max-width: 720px) {
@@ -8468,30 +8160,14 @@ body {
     width: max-content;
   }
 
-  .fr-dungeon-logo {
-    max-height: 72px;
-  }
 }
 
-/* ============================================================
-   Guildbound Dungeon Card Polish
-   Bigger logos + stronger full-card dungeon color identity
-   ============================================================ */
+/* Selection card surface and shared dungeon color identities. */
 
 .fr-dungeon-option-card {
   --dungeon-rgb: 243 196 91;
 
   border-color: var(--dungeon-accent-border) !important;
-  background:
-    radial-gradient(circle at 22% 18%, rgb(var(--dungeon-rgb) / 0.28), transparent 28rem),
-    radial-gradient(circle at 92% 12%, rgb(var(--dungeon-rgb) / 0.18), transparent 24rem),
-    radial-gradient(circle at bottom right, rgba(20, 80, 140, 0.18), transparent 34rem),
-    linear-gradient(
-      135deg,
-      rgb(var(--dungeon-rgb) / 0.18),
-      rgba(7, 18, 33, 0.96) 34%,
-      rgba(3, 8, 15, 0.98)
-    ) !important;
   box-shadow:
     0 0 30px rgb(var(--dungeon-rgb) / 0.22),
     inset 0 0 36px rgba(0, 0, 0, 0.52) !important;
@@ -8539,18 +8215,6 @@ body {
     contrast(1.05);
 }
 
-.fr-dungeon-logo {
-  width: min(100%, 560px) !important;
-  max-height: 145px !important;
-  margin-top: 0 !important;
-  margin-bottom: 0.15rem;
-  object-fit: contain;
-  object-position: left center;
-  filter:
-    drop-shadow(0 0 14px rgb(var(--dungeon-rgb) / 0.42))
-    drop-shadow(0 0 28px rgba(0, 0, 0, 0.62)) !important;
-}
-
 .fr-dungeon-title-lockup {
   gap: 0 !important;
 }
@@ -8589,7 +8253,7 @@ body {
     0 0 18px rgba(0, 0, 0, 0.55);
 }
 
-/* Stronger dungeon identities */
+/* The same tokens color selection cards and their confirmation modal. */
 .fr-dungeon-theme-minds-prison {
   --dungeon-rgb: 144 72 255;
   --dungeon-accent: #b36bff;
@@ -8659,6 +8323,16 @@ body {
   grid-template-columns: minmax(300px, 420px) minmax(0, 1fr) !important;
   gap: 1.25rem !important;
   align-items: stretch !important;
+  background:
+    radial-gradient(circle at 18% 20%, rgb(var(--dungeon-rgb) / 0.34), transparent 24rem),
+    radial-gradient(circle at 68% 18%, rgb(var(--dungeon-rgb) / 0.28), transparent 28rem),
+    radial-gradient(circle at 90% 90%, rgb(var(--dungeon-rgb) / 0.16), transparent 26rem),
+    linear-gradient(
+      135deg,
+      rgb(var(--dungeon-rgb) / 0.26),
+      rgba(7, 18, 33, 0.96) 42%,
+      rgba(3, 8, 15, 0.98)
+    ) !important;
 }
 
 .fr-dungeon-option-media {
@@ -8733,20 +8407,6 @@ body {
   margin-bottom: 0 !important;
 }
 
-/* Make the card color feel stronger across the full surface */
-.fr-dungeon-option-card {
-  background:
-    radial-gradient(circle at 18% 20%, rgb(var(--dungeon-rgb) / 0.34), transparent 24rem),
-    radial-gradient(circle at 68% 18%, rgb(var(--dungeon-rgb) / 0.28), transparent 28rem),
-    radial-gradient(circle at 90% 90%, rgb(var(--dungeon-rgb) / 0.16), transparent 26rem),
-    linear-gradient(
-      135deg,
-      rgb(var(--dungeon-rgb) / 0.26),
-      rgba(7, 18, 33, 0.96) 42%,
-      rgba(3, 8, 15, 0.98)
-    ) !important;
-}
-
 .fr-dungeon-option-body {
   background:
     radial-gradient(circle at top center, rgb(var(--dungeon-rgb) / 0.10), transparent 18rem);
@@ -8805,10 +8465,7 @@ body {
   }
 }
 
-/* ============================================================
-   Guildbound Dungeon Confirmation Modal
-   Matches dungeon selection cards
-   ============================================================ */
+/* Dungeon confirmation: reuse the selection palette with a focused layout. */
 
 .fr-dungeon-confirm-overlay {
   --dungeon-rgb: 243 196 91;
@@ -8849,19 +8506,13 @@ body {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(280px, 390px) minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: stretch;
 }
 
 .fr-dungeon-confirm-media {
   display: grid;
-  grid-template-rows: minmax(240px, 1fr) auto;
-  gap: 0.85rem;
 }
 
 .fr-dungeon-confirm-image {
-  min-height: 240px;
   overflow: hidden;
   border: 1px solid rgb(var(--dungeon-rgb) / 0.44);
   border-radius: 20px;
@@ -8886,8 +8537,6 @@ body {
 }
 
 .fr-dungeon-confirm-body {
-  display: grid;
-  gap: 0.9rem;
   align-content: start;
   min-width: 0;
   border-radius: 18px;
@@ -8897,11 +8546,7 @@ body {
 
 .fr-dungeon-confirm-logo {
   display: block;
-  width: 100%;
-  max-height: 190px;
   object-fit: contain;
-  object-position: center;
-  margin: -0.4rem auto 0.1rem;
   filter:
     drop-shadow(0 0 16px rgb(var(--dungeon-rgb) / 0.5))
     drop-shadow(0 0 34px rgba(0, 0, 0, 0.65));
@@ -8918,8 +8563,6 @@ body {
 .fr-dungeon-confirm-modal .fr-step-actions {
   position: relative;
   z-index: 1;
-  justify-content: flex-end;
-  margin-top: 1.2rem;
 }
 
 /* Confirmation modal inherits existing dungeon colors */
@@ -8954,43 +8597,13 @@ body {
   --dungeon-accent: #5cc8ff;
 }
 
-@media (max-width: 820px) {
-  .fr-dungeon-confirm-card {
-    grid-template-columns: 1fr;
-  }
-
-  .fr-dungeon-confirm-image {
-    height: 280px;
-  }
-
-  .fr-dungeon-confirm-logo {
-    max-height: 150px;
-  }
-}
-
 @media (max-width: 560px) {
   .fr-dungeon-confirm-modal {
     width: min(100%, calc(100vw - 1rem));
   }
-
-  .fr-dungeon-confirm-image {
-    height: 230px;
-  }
-
-  .fr-dungeon-confirm-logo {
-    max-height: 120px;
-  }
-
-  .fr-dungeon-confirm-modal .fr-step-actions {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
 }
 
-/* ============================================================
-   Guildbound Dungeon Confirmation Modal Final Polish
-   Better wide-screen balance + golden confirm button
-   ============================================================ */
+/* Final confirmation geometry and actions. */
 
 .fr-dungeon-confirm-modal {
   max-width: 1180px;
@@ -9070,6 +8683,7 @@ body {
 
 /* Make only the confirm button golden inside this modal */
 .fr-dungeon-confirm-modal .fr-step-actions button[type="submit"] {
+  min-width: 190px;
   border-color: rgba(255, 226, 154, 0.78) !important;
   color: #fff4d6 !important;
   background:
@@ -9095,10 +8709,6 @@ body {
 /* Cancel stays blue/dark */
 .fr-dungeon-confirm-modal .fr-step-actions button[type="button"] {
   min-width: 120px;
-}
-
-.fr-dungeon-confirm-modal .fr-step-actions button[type="submit"] {
-  min-width: 190px;
 }
 
 /* Medium screens: preserve card feeling but reduce empty space */
@@ -9309,40 +8919,8 @@ body {
 
 /* ============================================================
    Character creation class skill preview
+   The card layout and info trigger live with the card rules below.
    ============================================================ */
-
-.fr-class-select-card {
-  position: relative;
-}
-
-.fr-class-card-choice {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 1rem;
-  width: 100%;
-  cursor: pointer;
-}
-
-.fr-class-info-btn {
-  position: absolute;
-  right: 0.8rem;
-  top: 0.8rem;
-  width: 2.4rem;
-  height: 2.4rem;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(255, 224, 128, 0.42);
-  border-radius: 999px;
-  color: #ffe8a6;
-  background:
-    radial-gradient(circle at center, rgba(255, 220, 120, 0.18), transparent 70%),
-    rgba(0, 0, 0, 0.45);
-  box-shadow:
-    0 0 18px rgba(255, 200, 80, 0.18),
-    inset 0 0 12px rgba(255, 220, 120, 0.10);
-  cursor: pointer;
-  z-index: 4;
-}
 
 .fr-class-info-dialog {
   width: min(680px, calc(100vw - 1.25rem));
@@ -9526,12 +9104,6 @@ body {
   height: 104px;
   border-radius: 24px;
   align-self: start;
-}
-
-.fr-class-card-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* Text area should be allowed to breathe */
