@@ -1,6 +1,6 @@
 # Python and algorithms in Webgames Platform
 
-This guide is for a Python/data-structures-and-algorithms class. It connects classroom concepts to code that runs in this Django project. Read [README](../README.md) first for the teacher and student workflow. The diagrams below are Mermaid source: paste a fenced `mermaid` block into a Mermaid-compatible Markdown viewer or the Mermaid Live Editor to render it.
+This guide is for a Python/data-structures-and-algorithms class. It connects classroom concepts to code that runs in this Django project. Read the [main README](../../README.md) first for the teacher and student workflow. The diagrams below are Mermaid source: paste a fenced `mermaid` block into a Mermaid-compatible Markdown viewer or the Mermaid Live Editor to render it.
 
 The key distinction throughout: Django model objects are persisted database records; Python lists, dictionaries, sets, and counters are temporary in-memory structures used to decide what to save or show. A line that looks cheap in Python may still run a database query.
 

@@ -6,7 +6,7 @@ The four games are Role Play, Treasure Hunt, Choose Your Own Adventure, and Fant
 
 ## Run locally
 
-Requires Python and the packages in `requirements.txt`. From this directory:
+Requires Python and the packages in [requirements.txt](webgames_project/requirements.txt). From the `webgames_project` directory:
 
 ```powershell
 python -m venv .venv
@@ -43,19 +43,19 @@ Guests returning in the same browser normally resume their place. If they lose b
 
 ### Role Play
 
-Students receive private role cards, practice a situation, and may complete assigned records. The teacher monitor shows role viewing and record submission; the teacher can review a student's report and leave feedback. Starting a new round reassigns roles while retaining earlier reports. The CSV contains student, round, role, record, status, prompt/field, answer, and teacher feedback. It includes drafts and students who were not assigned a role. Private role briefings and secrets are not exported.
+Students receive private role cards, practice a situation, and may complete assigned records. The teacher monitor shows role viewing and record submission; the teacher can review a student's report and leave feedback. Starting a new round reassigns roles while retaining earlier reports. The CSV contains student, round, role, record, status, prompt/field, answer, and teacher feedback. It includes drafts and students who were not assigned a role. Private role briefings and secrets are not exported. See the [Role Play guide](webgames_project/roleplay/README.md) for teacher instructions and the assignment algorithm.
 
 ### Treasure Hunt
 
-Students explore an exhibition of exhibits, then answer its report questions. Categories are teacher-defined, so an exhibition can cover jobs, patients, clues, or another topic. The teacher monitor tracks report status. Its CSV has one row per student, with submission status and one column per report question.
+Students explore an exhibition of exhibits, then answer its report questions. Categories are teacher-defined, so an exhibition can cover jobs, patients, clues, or another topic. The teacher monitor tracks report status. Its CSV has one row per student, with submission status and one column per report question. See the [Treasure Hunt guide](webgames_project/treasure_hunt/README.md) for classroom steps and report data structures.
 
 ### Choose Your Own Adventure
 
-Students join teams, select a character, read stations, make team decisions, and write individual responses. Choice cards can change built-in scores or custom teacher-defined weights; automatic routes test those scores, flags, or genre to choose the next station or ending. The teacher monitor shows team progress and written work, with controls to undo, rewind, or restart a team. The CSV has one row per student's written response (or a blank response row), along with team, character, ending, and the team's choice path. Team choices are shared context, not individual answers.
+Students join teams, select a character, read stations, make team decisions, and write individual responses. Choice cards can change built-in scores or custom teacher-defined weights; automatic routes test those scores, flags, or genre to choose the next station or ending. The teacher monitor shows team progress and written work, with controls to undo, rewind, or restart a team. The CSV has one row per student's written response (or a blank response row), along with team, character, ending, and the team's choice path. Team choices are shared context, not individual answers. See the [Adventure guide](webgames_project/choose_adventure/README.md) for story-building, teaching, and graph algorithms.
 
 ### Fantasy Roles
 
-Students create characters, join parties, and explore dungeons together. Teachers review characters, manage parties, and watch dungeon progress and room attempts. The CSV has one row per student's room attempt or player boss action, including the action, language prompt and response, and result. Students who have not started or have no actions also appear. Fantasy Roles is not yet editable in Creator Studio; its classes, dungeons, and related content use the existing admin/content setup.
+Students create characters, join parties, and explore dungeons together. Teachers review characters, manage parties, and watch dungeon progress and room attempts. The CSV has one row per student's room attempt or player boss action, including the action, language prompt and response, and result. Students who have not started or have no actions also appear. Fantasy Roles is not yet editable in Creator Studio; its classes, dungeons, and related content use the existing admin/content setup. See the [Fantasy Roles guide](webgames_project/fantasy_roles/README.md) for party management and dungeon algorithms.
 
 ## Creator Studio
 
@@ -99,4 +99,4 @@ CSV downloads are available only to the teacher who owns the session. They are U
 
 ## For Python and algorithms classes
 
-See [Python and algorithms in Webgames Platform](docs/PYTHON_AND_ALGORITHMS.md) for code-backed data-structure examples, trade-offs, classroom prompts, and Mermaid flowcharts of the session lifecycle and game systems.
+See [Python and algorithms in Webgames Platform](webgames_project/docs/PYTHON_AND_ALGORITHMS.md) for code-backed data-structure examples, trade-offs, classroom prompts, and Mermaid flowcharts of the session lifecycle and game systems.
