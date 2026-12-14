@@ -6,278 +6,107 @@
 <section class="fr-party-setup-page">
   <section class="fr-party-setup-hero">
     <span class="fr-kicker">Fantasy Roles</span>
-
     <h1>Party Setup</h1>
-
-    <p>
-      Organize students into adventuring parties, choose the first Dungeon Master,
-      and prepare each group for dungeon selection.
-    </p>
-
-    <div class="fr-status-row">
-      <span class="fr-status-pill">{{ session.title }}</span>
-      <span class="fr-status-pill">{{ session.join_code }}</span>
-      <span class="fr-status-pill">{{ parties|length }} Parties</span>
-    </div>
+    <p>Assign students to parties before voting, or add late joiners to parties with open slots. Parties may have up to four students.</p>
+    <span class="fr-status-pill">{{ parties|length }} parties</span>
   </section>
 
   <section class="fr-party-setup-grid">
     <article class="fr-form-card fr-create-party-card">
-      <div class="fr-panel-heading">
-        <span class="fr-kicker">Create</span>
-        <strong>New Party</strong>
-      </div>
-
+      <h2>New party</h2>
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="action" value="create_party">
-
-        <div>
-          <label for="party_name">Party name</label>
-          <input
-            type="text"
-            id="party_name"
-            name="party_name"
-            placeholder="Example: The Arcane Wolves"
-          >
-        </div>
-
-        <button class="fr-btn fr-btn-primary" type="submit">
-          Create Party
-        </button>
+        <label for="party_name">Party name</label>
+        <input id="party_name" name="party_name" maxlength="100" placeholder="Party name (optional)">
+        <button class="fr-btn fr-btn-primary" type="submit">Create party</button>
       </form>
     </article>
-
     <article class="fr-panel fr-unassigned-card">
-      <div class="fr-panel-heading">
-        <span class="fr-kicker">Waiting</span>
-        <strong>Unassigned Heroes</strong>
-      </div>
-
-      {% if unassigned_characters %}
-        <div class="fr-unassigned-list">
-          {% for character in unassigned_characters %}
-            <article class="fr-mini-hero-card">
-              <div class="fr-mini-hero-portrait">
-                {% with portrait=character.selected_image %}
-                  {% if portrait %}
-                    <img src="{{ portrait.url }}" alt="{{ character.character_name }}">
-                  {% else %}
-                    <span>◆</span>
-                  {% endif %}
-                {% endwith %}
-              </div>
-
-              <div>
-                <strong>{{ character.character_name }}</strong>
-                <small>
-                  {{ character.participant.display_name }}
-                  · {{ character.character_class.name }}
-                </small>
-              </div>
-            </article>
-          {% endfor %}
-        </div>
-      {% else %}
-        <p class="fr-muted-text">
-          All created characters have been assigned to a party.
-        </p>
-      {% endif %}
+      <h2>Waiting for assignment</h2>
+      {% for participant in unassigned_participants %}
+        <p>{{ participant.display_name }}{% if participant.student_id %} · {{ participant.student_id }}{% endif %}</p>
+      {% empty %}
+        <p>Everyone has a party.</p>
+      {% endfor %}
     </article>
   </section>
 
-  <section class="fr-panel">
-    <div class="fr-panel-heading">
-      <span class="fr-kicker">Party Board</span>
-      <strong>Adventuring Parties</strong>
-    </div>
+  <section class="fr-party-board-grid">
+    {% for party in parties %}
+      <article class="fr-panel">
+        <h2>{{ party.name }}</h2>
+        <p>{{ party.enrollments.count }}/4 students
+          {% if party.dungeon_run %}· Chosen dungeon: {{ party.dungeon_run.dungeon.name }}{% endif %}
+        </p>
+        {% if party.current_dm %}<p>Leader: {{ party.current_dm.character_name }}</p>{% else %}<p>Leader is assigned after characters are created.</p>{% endif %}
 
-    {% if parties %}
-      <div class="fr-party-board-grid">
-        {% for party in parties %}
-          <article class="fr-party-board-card">
-            <header class="fr-party-board-header">
-              <div>
-                <span class="fr-kicker">
-                  {{ party.members.count }}/4 Members
-                </span>
-
-                <h2>{{ party.name }}</h2>
-              </div>
-
+        {% for enrollment in party.enrollments.all %}
+          <div class="fr-party-member-card">
+            <strong>{{ enrollment.participant.display_name }}</strong>
+            {% if enrollment.participant.fantasy_character %}
+              <span>· {{ enrollment.participant.fantasy_character.character_name }}</span>
+            {% endif %}
+            {% if not party.dungeon_run %}
               <form method="post">
                 {% csrf_token %}
-                <input type="hidden" name="action" value="delete_party">
-                <input type="hidden" name="party_id" value="{{ party.id }}">
-
-                <button class="fr-btn fr-btn-danger fr-btn-small" type="submit">
-                  Delete
-                </button>
+                <input type="hidden" name="action" value="remove_member">
+                <input type="hidden" name="member_id" value="{{ enrollment.id }}">
+                <button class="fr-btn fr-btn-danger fr-btn-small" type="submit">Remove</button>
               </form>
-            </header>
-
-            <div class="fr-party-dm-banner">
-              {% if party.current_dm %}
-                <span>Current DM</span>
-                <strong>{{ party.current_dm.character_name }}</strong>
-              {% else %}
-                <span>No DM selected yet</span>
-                <strong>Choose a party member</strong>
-              {% endif %}
-            </div>
-
-            <div class="fr-party-member-list">
-              {% for member in party.members.all %}
-                <article class="fr-party-member-card {% if party.current_dm == member.character %}is-dm{% endif %}">
-                  <div class="fr-party-member-portrait">
-                    {% with portrait=member.character.selected_image %}
-                      {% if portrait %}
-                        <img src="{{ portrait.url }}" alt="{{ member.character.character_name }}">
-                      {% else %}
-                        <span>◆</span>
-                      {% endif %}
-                    {% endwith %}
-
-                    {% if party.current_dm == member.character %}
-                      <span class="fr-dm-crown-badge" title="Dungeon Master">
-                        {% include "fantasy_roles/partials/_png_icon.html" with name="crown" extra_class="fr-png-icon-sm" %}
-                      </span>
-                    {% endif %}
-                  </div>>
-
-                  <div class="fr-party-member-body">
-                    <div class="fr-party-member-title">
-                      <div>
-                        <strong>{{ member.character.character_name }}</strong>
-                        <small>
-                          {{ member.character.participant.display_name }}
-                          · {{ member.character.character_class.name }}
-                        </small>
-                      </div>
-
-                      {% if party.current_dm == member.character %}
-                          <span class="fr-status-pill is-gold fr-dm-pill">
-                            {% include "fantasy_roles/partials/_png_icon.html" with name="crown" extra_class="fr-png-icon-xs" %}
-                            DM
-                          </span>
-                        {% endif %}
-                    </div>
-
-                    <div class="fr-character-stat-row">
-                      <span>♥ {{ member.character.current_life }}</span>
-                      <span>⚔ {{ member.character.character_class.attack }}</span>
-                      <span>✦ {{ member.character.current_action_points }}</span>
-                    </div>
-
-                    <div class="fr-button-row">
-                      {% if party.current_dm != member.character %}
-                        <form method="post">
-                          {% csrf_token %}
-                          <input type="hidden" name="action" value="set_dm">
-                          <input type="hidden" name="member_id" value="{{ member.id }}">
-
-                          <button class="fr-btn fr-btn-secondary fr-btn-small" type="submit">
-                            Set as DM
-                          </button>
-                        </form>
-                      {% endif %}
-
-                      <form method="post">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="remove_member">
-                        <input type="hidden" name="member_id" value="{{ member.id }}">
-
-                        <button class="fr-btn fr-btn-danger fr-btn-small" type="submit">
-                          Remove
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                </article>
-              {% empty %}
-                <p class="fr-muted-text">
-                  This party has no members yet.
-                </p>
-              {% endfor %}
-            </div>
-
-            <div class="fr-add-member-panel">
-              <span class="fr-kicker">Add Hero</span>
-
-              {% if unassigned_characters and party.members.count < 4 %}
-                <form method="post">
-                  {% csrf_token %}
-                  <input type="hidden" name="action" value="add_member">
-                  <input type="hidden" name="party_id" value="{{ party.id }}">
-
-                  <select name="character_id" required>
-                    <option value="">Choose unassigned hero</option>
-                    {% for character in unassigned_characters %}
-                      <option value="{{ character.id }}">
-                        {{ character.character_name }}
-                        — {{ character.participant.display_name }}
-                        — {{ character.character_class.name }}
-                      </option>
-                    {% endfor %}
-                  </select>
-
-                  <button class="fr-btn fr-btn-primary" type="submit">
-                    Add to Party
-                  </button>
-                </form>
-              {% elif party.members.count >= 4 %}
-                <p class="fr-muted-text">
-                  This party is full.
-                </p>
-              {% else %}
-                <p class="fr-muted-text">
-                  No unassigned heroes are available.
-                </p>
-              {% endif %}
-            </div>
-          </article>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p>No students assigned yet.</p>
         {% endfor %}
-      </div>
-    {% else %}
-      <p class="fr-muted-text">
-        No parties have been created yet. Create the first party above.
-      </p>
-    {% endif %}
+
+        {% if unassigned_participants and party.enrollments.count < 4 and party.members.count < 4 %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_member">
+            <input type="hidden" name="party_id" value="{{ party.id }}">
+            <label for="participant_{{ party.id }}">Add a student</label>
+            <select id="participant_{{ party.id }}" name="participant_id" required>
+              <option value="">Select student</option>
+              {% for participant in unassigned_participants %}
+                <option value="{{ participant.id }}">{{ participant.display_name }}</option>
+              {% endfor %}
+            </select>
+            <button class="fr-btn fr-btn-primary" type="submit">Add to party</button>
+          </form>
+          {% if party.dungeon_run %}
+            <p class="fr-muted-text">Late joiners enter this party's chosen dungeon after creating a character.</p>
+          {% endif %}
+        {% endif %}
+
+        {% for member in party.members.all %}
+          {% if party.current_dm_id != member.character_id %}
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="set_dm">
+              <input type="hidden" name="member_id" value="{{ member.id }}">
+              <button class="fr-btn fr-btn-secondary fr-btn-small" type="submit">Make {{ member.character.character_name }} leader</button>
+            </form>
+          {% endif %}
+        {% endfor %}
+        {% if not party.dungeon_run and not party.enrollments.count %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_party">
+            <input type="hidden" name="party_id" value="{{ party.id }}">
+            <button class="fr-btn fr-btn-danger fr-btn-small" type="submit">Delete empty party</button>
+          </form>
+        {% endif %}
+      </article>
+    {% empty %}
+      <article class="fr-panel"><p>Create a party to begin.</p></article>
+    {% endfor %}
   </section>
 
-  <section class="fr-panel fr-party-next-step">
-    <div class="fr-panel-heading">
-      <span class="fr-kicker">Next Step</span>
-      <strong>Dungeon Selection</strong>
-    </div>
-
-    <p class="fr-muted-text">
-      After each party has 3–4 members and a Dungeon Master, students can move
-      to the party screen and the DM can choose the dungeon.
-    </p>
-
-    <div class="fr-button-row">
-      <a
-        class="fr-btn fr-btn-primary"
-        href="{% url 'fantasy_roles:teacher_dungeon_setup' session.join_code %}"
-      >
-        Monitor Dungeons
-      </a>
-
-      <a
-        class="fr-btn"
-        href="{% url 'fantasy_roles:teacher_character_list' session.join_code %}"
-      >
-        Back to Characters
-      </a>
-
-      <a
-        class="fr-btn"
-        href="{% url 'sessions:teacher_lobby' session.join_code %}"
-      >
-        Back to Lobby
-      </a>
-    </div>
-  </section>
+  <div class="fr-button-row">
+    <a class="fr-btn" href="{% url 'sessions:teacher_lobby' session.join_code %}">Back to lobby</a>
+    <a class="fr-btn" href="{% url 'fantasy_roles:teacher_character_list' session.join_code %}">Review characters</a>
+    <a class="fr-btn" href="{% url 'fantasy_roles:teacher_dungeon_setup' session.join_code %}">Monitor dungeons</a>
+  </div>
 </section>
 {% endblock %}

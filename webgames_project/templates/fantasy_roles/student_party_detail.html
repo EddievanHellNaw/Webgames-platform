@@ -12,7 +12,7 @@
 
       <p>
         Your adventuring party is being prepared. Check your members, your
-        Dungeon Master, and the next step before entering the dungeon.
+        leader, and the next step before entering the dungeon.
       </p>
     {% else %}
       <h1>Waiting for Party</h1>
@@ -97,7 +97,7 @@
                     {% endif %}
 
                     {% if membership.party.current_dm_id == member.character.id %}
-                      <span class="fr-status-pill is-gold">DM</span>
+                      <span class="fr-status-pill is-gold">Leader</span>
                     {% endif %}
                   </div>
                 </div>
@@ -148,62 +148,29 @@
             {% endif %}
           </div>
 
-          <div class="fr-button-row">
-            <a class="fr-btn fr-btn-primary" href="{% url 'fantasy_roles:student_dungeon_detail' session.join_code %}">
-              Enter Dungeon
-            </a>
-          </div>
+          {% if existing_run.status == "SELECTED" %}
+            <p class="fr-muted-text">The party has chosen a dungeon. Waiting for everyone to create a character.</p>
+            <a class="fr-btn" href="{% url 'fantasy_roles:student_party_detail' session.join_code %}">Refresh status</a>
+          {% else %}
+            <div class="fr-button-row">
+              <a class="fr-btn fr-btn-primary" href="{% url 'fantasy_roles:student_dungeon_detail' session.join_code %}">Enter Dungeon</a>
+            </div>
+          {% endif %}
 
-        {% elif is_current_dm %}
+        {% else %}
           <div class="fr-party-status-emblem">
             <span>⚔</span>
           </div>
 
-          <h2>You are the Dungeon Master</h2>
+          <h2>Vote for a dungeon</h2>
 
           <p class="fr-muted-text">
-            Your party is ready. Choose the dungeon your group will explore.
+            Every party member gets a vote before character creation begins.
           </p>
 
           <div class="fr-button-row">
             <a class="fr-btn fr-btn-primary" href="{% url 'fantasy_roles:student_dungeon_select' session.join_code %}">
-              Choose Dungeon
-            </a>
-          </div>
-
-        {% elif membership.party.current_dm %}
-          <div class="fr-party-status-emblem">
-            <span>◆</span>
-          </div>
-
-          <h2>Waiting for the DM</h2>
-
-          <p class="fr-muted-text">
-            {{ membership.party.current_dm.character_name }} is the current
-            Dungeon Master. Wait while they choose the dungeon.
-          </p>
-
-          <div class="fr-button-row">
-            <a class="fr-btn fr-btn-primary" href="{% url 'fantasy_roles:student_party_detail' session.join_code %}">
-              Refresh Status
-            </a>
-          </div>
-
-        {% else %}
-          <div class="fr-party-status-emblem">
-            <span>?</span>
-          </div>
-
-          <h2>No DM selected yet</h2>
-
-          <p class="fr-muted-text">
-            Wait while your teacher chooses the first Dungeon Master for your
-            party.
-          </p>
-
-          <div class="fr-button-row">
-            <a class="fr-btn fr-btn-primary" href="{% url 'fantasy_roles:student_party_detail' session.join_code %}">
-              Refresh Status
+              Vote for Dungeon
             </a>
           </div>
         {% endif %}

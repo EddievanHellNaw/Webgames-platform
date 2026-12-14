@@ -1,0 +1,56 @@
+{% with character_portrait=attempt.character.selected_image attempt_room_image=attempt.room.display_image %}
+<div
+  class="fr-attempt-animation-payload"
+  {% if is_latest %}id="latest-attempt-payload"{% endif %}
+  hidden
+  data-attempt-id="{{ attempt.id }}"
+  data-run-id="{{ attempt.room.run_id }}"
+  data-action-type="{{ attempt.action_type }}"
+  data-character-id="{{ attempt.character_id }}"
+  data-character-name="{{ attempt.character.character_name }}"
+  data-production-response="{% if attempt.production_response %}{{ attempt.production_response|escape }}{% else %}{{ attempt.action_text|escape }}{% endif %}"
+  data-character-image="{% if character_portrait %}{{ character_portrait.url }}{% endif %}"
+  data-character-current-life="{{ attempt.character.current_life }}"
+  data-character-max-life="{{ attempt.character.character_class.max_life }}"
+  data-character-current-ap="{{ attempt.character.current_action_points }}"
+  data-character-max-ap="{{ attempt.character.character_class.action_points }}"
+  data-skill-name="{% if attempt.skill_used %}{{ attempt.skill_used.name|escape }}{% endif %}"
+  data-skill-ap-cost="{% if attempt.skill_used %}{{ attempt.skill_used.ap_cost }}{% else %}0{% endif %}"
+  data-success="{{ attempt.success|yesno:'true,false' }}"
+  data-die-roll="{{ attempt.die_roll|default:'' }}"
+  data-roll-bonus="{{ attempt.roll_bonus|default:'0' }}"
+  data-final-total="{{ attempt.final_roll_total|default:'' }}"
+  data-difficulty="{{ attempt.difficulty_at_roll|default:'' }}"
+  data-damage="{{ attempt.damage_taken|default:'0' }}"
+  data-item="{% if attempt.item_awarded %}{{ attempt.item_awarded.name }}{% endif %}"
+  data-item-image="{% if attempt.item_awarded and attempt.item_awarded.image %}{{ attempt.item_awarded.image.url }}{% endif %}"
+  data-used-item-name="{% if attempt.item_used %}{{ attempt.item_used.name|escape }}{% endif %}"
+  data-used-item-image="{% if attempt.item_used and attempt.item_used.image %}{{ attempt.item_used.image.url }}{% endif %}"
+  data-is-mimic="{% if attempt.room.source_room and attempt.room.source_room.is_mimic_room or attempt.room.source_template and attempt.room.source_template.is_mimic_room %}true{% else %}false{% endif %}"
+  data-result-text="{{ attempt.result_text|escape }}"
+  data-failure-text="{{ attempt.room.failure_text|default:attempt.result_text|escape }}"
+  data-mimic-reveal-text="{{ attempt.room.flavor_text|default:'The chest snaps open with teeth and claws. It was a mimic!'|escape }}"
+  data-room-id="{{ attempt.room_id }}"
+  data-room-name="{{ attempt.room.name|escape }}"
+  data-room-number="{{ attempt.room.room_number }}"
+  data-room-type="{{ attempt.room.get_room_type_display|escape }}"
+  data-room-cleared="{{ attempt.room.is_cleared|yesno:'true,false' }}"
+  data-room-image="{% if attempt_room_image %}{{ attempt_room_image.url }}{% endif %}"
+  data-run-status="{{ run.status }}"
+></div>
+{% if is_latest %}
+  {{ attempt.roll_breakdown|json_script:"latest-attempt-roll-breakdown" }}
+  {{ attempt.difficulty_breakdown|json_script:"latest-attempt-difficulty-breakdown" }}
+  {{ attempt.damage_breakdown|json_script:"latest-attempt-damage-breakdown" }}
+  {{ attempt.resource_snapshot|json_script:"latest-attempt-resource-snapshot" }}
+{% else %}
+  {% with attempt_id=attempt.id|stringformat:"s" %}
+    {% with roll_id=attempt_id|add:"-roll-breakdown" difficulty_id=attempt_id|add:"-difficulty-breakdown" damage_id=attempt_id|add:"-damage-breakdown" resource_id=attempt_id|add:"-resource-snapshot" %}
+      {{ attempt.roll_breakdown|json_script:roll_id }}
+      {{ attempt.difficulty_breakdown|json_script:difficulty_id }}
+      {{ attempt.damage_breakdown|json_script:damage_id }}
+      {{ attempt.resource_snapshot|json_script:resource_id }}
+    {% endwith %}
+  {% endwith %}
+{% endif %}
+{% endwith %}

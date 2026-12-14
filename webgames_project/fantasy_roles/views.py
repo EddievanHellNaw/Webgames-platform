@@ -1,10 +1,16 @@
-# Create your views here.
+"""Fantasy Roles character, party, dungeon, inventory, and boss endpoints.
+
+Game rules are implemented here; map generation is in services.py and the
+shared classroom session lifecycle is in sessions.views.
+"""
+
 import random
 import re
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import models, transaction
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 
 from games.models import GameTemplate
@@ -12,6 +18,7 @@ from sessions.models import GameSession, Participant
 from sessions.reporting import report_csv, write_report_row
 
 from .forms import PlayerCharacterForm
+from .language import previous_authored_response, repeats_previous_sentence
 from .services import generate_dungeon_run
 from .models import (
     ROOM_ROLL_AP_COST,
@@ -25,11 +32,13 @@ from .models import (
     ClassSkill,
     ClassWeakness,
     Dungeon,
+    DungeonVote,
     DungeonRunConnection,
     DungeonRunRoom,
     DungeonVocabularySet,
     ItemTemplate,
     PartyDungeonRun,
+    PartyEnrollment,
     PartyInventoryItem,
     PartyMember,
     PlayerCharacter,
@@ -169,42 +178,12 @@ def reset_party_ap(party):
 # Language production helpers
 # ============================================================
 
-PRODUCTION_PROMPTS = {
-    PlayerCharacter.EnglishLevel.LEVEL_1: {
-        "ROOM_TRAP": "Write one idea with can / can't. Example: I can jump over the trap, but I can't touch the acid.",
-        "ROOM_COMBAT": "Write one idea with can / can't. Example: I can attack with my sword.",
-        "ROOM_TREASURE": "Write one idea with can / can't. Example: I can open the chest carefully.",
-        "ROOM_SPECIAL": "Write one idea with can / can't. Example: I can check the room, but I can't trust the chest.",
-        "BOSS_TURN": "Write one battle command with can / can't. Example: I can attack the boss this turn.",
-    },
-    PlayerCharacter.EnglishLevel.LEVEL_2: {
-        "ROOM_TRAP": "Write one idea in simple past. Example: I saw the trap, so I moved carefully.",
-        "ROOM_COMBAT": "Write one idea in simple past. Example: I attacked the monster with my axe.",
-        "ROOM_TREASURE": "Write one idea in simple past. Example: I opened the chest carefully.",
-        "ROOM_SPECIAL": "Write one idea in simple past. Example: I checked the strange room before moving.",
-        "BOSS_TURN": "Write one battle command in simple past + now. Example: Last turn, the boss attacked us. Now I will heal.",
-    },
-    PlayerCharacter.EnglishLevel.LEVEL_3: {
-        "ROOM_TRAP": "Write one idea with a modal verb. Example: We must check the floor before we cross.",
-        "ROOM_COMBAT": "Write one idea with a modal verb. Example: We should attack together because the monster is strong.",
-        "ROOM_TREASURE": "Write one idea with a modal verb. Example: We should open the chest because we need help.",
-        "ROOM_SPECIAL": "Write one idea with a modal verb. Example: We must be careful because this room is dangerous.",
-        "BOSS_TURN": "Write one battle command with a modal verb. Example: We should protect the healer because the boss might attack.",
-    },
-    PlayerCharacter.EnglishLevel.LEVEL_4: {
-        "ROOM_TRAP": "Write one idea using a gerund or infinitive. Example: Avoiding the acid is important.",
-        "ROOM_COMBAT": "Write one idea using a gerund or infinitive. Example: I want to defeat the monster by using my strongest attack.",
-        "ROOM_TREASURE": "Write one idea using a gerund or infinitive. Example: Opening the chest could help us survive.",
-        "ROOM_SPECIAL": "Write one idea using a gerund or infinitive. Example: Checking the room helps us avoid danger.",
-        "BOSS_TURN": "Write one battle command using a gerund or infinitive. Example: I plan to use a shield before attacking.",
-    },
-    PlayerCharacter.EnglishLevel.LEVEL_5: {
-        "ROOM_TRAP": "Write one idea with present perfect or a strategy connector. Example: We have already found the safe path, so we should move together.",
-        "ROOM_COMBAT": "Write one idea with present perfect or a strategy connector. Example: I have fought monsters before, so I will protect the healer.",
-        "ROOM_TREASURE": "Write one idea with present perfect or a strategy connector. Example: We have already found two items, so maybe we should leave this one.",
-        "ROOM_SPECIAL": "Write one idea with present perfect or a strategy connector. Example: We have seen suspicious chests before; therefore, we should be careful.",
-        "BOSS_TURN": "Write one battle command with present perfect or a strategy connector. Example: We have already weakened the boss, so our best option is to attack together.",
-    },
+GRAMMAR_STRUCTURES = {
+    PlayerCharacter.EnglishLevel.LEVEL_1: "can or can't",
+    PlayerCharacter.EnglishLevel.LEVEL_2: "the simple past",
+    PlayerCharacter.EnglishLevel.LEVEL_3: "a modal verb",
+    PlayerCharacter.EnglishLevel.LEVEL_4: "a gerund or infinitive",
+    PlayerCharacter.EnglishLevel.LEVEL_5: "the present perfect or a strategy connector",
 }
 
 
@@ -249,18 +228,12 @@ def get_room_production_context(room):
 
 
 def get_level_production_prompt(character, context_key):
-    if not character:
-        return "Write one clear idea before acting."
-
-    level_prompts = PRODUCTION_PROMPTS.get(
-        character.english_level,
-        PRODUCTION_PROMPTS[PlayerCharacter.EnglishLevel.LEVEL_2],
+    structure = GRAMMAR_STRUCTURES.get(
+        character.english_level if character else None,
+        "a complete sentence",
     )
-
-    return level_prompts.get(
-        context_key,
-        "Write one clear idea before acting.",
-    )
+    context = "against the boss" if context_key == "BOSS_TURN" else "in this room"
+    return f"Describe what you do {context} using {structure}. Use a new sentence each turn."
 
 
 def get_room_production_prompt(character, room):
@@ -286,6 +259,16 @@ def get_production_from_request(request, fallback_text=""):
     prompt = request.POST.get("production_prompt", "").strip()
 
     return prompt, response
+
+
+def reject_repeated_response(request, character, response):
+    if repeats_previous_sentence(character, response):
+        messages.warning(
+            request,
+            "You used a sentence from your previous action. Describe this action in a new sentence.",
+        )
+        return True
+    return False
 
 # ============================================================
 # Dungeon failure / status helpers
@@ -829,6 +812,15 @@ def consume_room_support_effects(effects):
         effect.uses_remaining = max(0, effect.uses_remaining - 1)
         effect.save(update_fields=["uses_remaining"])
 
+def build_room_resource_snapshot(character, life_before, ap_before):
+    character.refresh_from_db(fields=["current_life", "current_action_points"])
+    return {
+        "life_before": life_before,
+        "life_after": character.current_life,
+        "ap_before": ap_before,
+        "ap_after": character.current_action_points,
+    }
+
 def submit_room_skill_action(
     request,
     session,
@@ -864,6 +856,8 @@ def submit_room_skill_action(
         life_cost = ap_cost
         ap_cost = 0
 
+    life_before = character.current_life
+    ap_before = character.current_action_points
     if not spend_character_ap(character, ap_cost):
         messages.warning(
             request,
@@ -993,6 +987,7 @@ def submit_room_skill_action(
         difficulty_at_roll=difficulty_at_roll,
         success=success,
         damage_taken=0,
+        resource_snapshot=build_room_resource_snapshot(character, life_before, ap_before),
         result_text=result_text,
         challenge_round=room.challenge_round,
     )
@@ -1005,8 +1000,6 @@ def submit_room_skill_action(
                 f"{attempt.result_text} Next turn: {next_character.character_name}."
             )
             attempt.save(update_fields=["result_text"])
-
-    messages.info(request, attempt.result_text)
 
     return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
@@ -1857,11 +1850,58 @@ def boss_ability_already_resolved_for_current_state(encounter):
         player_phase_number=encounter.player_phase_number,
     ).exists()
 
+def snapshot_boss_party_state(encounter):
+    return {
+        member.character_id: {
+            "life": member.character.current_life,
+            "statuses": build_boss_statuses_for_character(
+                encounter, encounter.run, member.character
+            ),
+        }
+        for member in PartyMember.objects.filter(party=encounter.run.party)
+        .select_related("character", "character__character_class")
+    }
+
+
+def build_boss_target_outcomes(encounter, before):
+    outcomes = []
+    for member in PartyMember.objects.filter(party=encounter.run.party).select_related(
+        "character", "character__character_class"
+    ):
+        character = member.character
+        previous = before.get(character.id, {"life": character.current_life, "statuses": []})
+        statuses = build_boss_statuses_for_character(encounter, encounter.run, character)
+        previous_keys = {
+            (status.get("code"), status.get("label"))
+            for status in previous["statuses"]
+        }
+        for status in statuses:
+            status["is_new"] = (status.get("code"), status.get("label")) not in previous_keys
+        if character.current_life == previous["life"] and not any(
+            status["is_new"] for status in statuses
+        ):
+            continue
+        outcomes.append({
+            "character_id": character.id,
+            "life_before": previous["life"],
+            "life_after": character.current_life,
+            "max_life": character.character_class.max_life,
+            "statuses": statuses,
+        })
+    return outcomes
+
+
+def save_boss_target_outcomes(log, encounter, before):
+    log.target_outcomes = build_boss_target_outcomes(encounter, before)
+    log.save(update_fields=["target_outcomes"])
+    return log
+
+
 def resolve_boss_ability_once(encounter):
     """
     Resolves exactly one boss ability, then passes control to the player phase.
 
-    Safe to call from Start Boss Fight or from the DM's boss ability button.
+    Safe to call from Start Boss Fight or from the Leader's boss ability button.
     It will not resolve the same boss state twice.
     """
     encounter = (
@@ -1892,6 +1932,7 @@ def resolve_boss_ability_once(encounter):
             .first()
         )
 
+    party_before = snapshot_boss_party_state(encounter)
     pending_result = resolve_boss_pending_effects(encounter)
     ability = get_current_boss_ability(encounter)
 
@@ -1911,7 +1952,7 @@ def resolve_boss_ability_once(encounter):
                 result_text=pending_result.get("result_text", ""),
             )
 
-            return boss_log
+            return save_boss_target_outcomes(boss_log, encounter, party_before)
 
     consume_boss_shield_effects(
         encounter,
@@ -1971,7 +2012,7 @@ def resolve_boss_ability_once(encounter):
         consume_player_untargetable_effects_after_boss_action(encounter)
         set_next_boss_player_turn_or_boss(encounter)
 
-        return boss_log
+        return save_boss_target_outcomes(boss_log, encounter, party_before)
 
     previous_slot = encounter.next_boss_ability_slot
 
@@ -2044,7 +2085,7 @@ def resolve_boss_ability_once(encounter):
 
 
     if check_boss_party_defeat_state(encounter):
-        return boss_log
+        return save_boss_target_outcomes(boss_log, encounter, party_before)
 
     if previous_slot == BossAbility.Slot.FIRST:
         encounter.next_boss_ability_slot = BossAbility.Slot.SECOND
@@ -2070,7 +2111,7 @@ def resolve_boss_ability_once(encounter):
 
     set_next_boss_player_turn_or_boss(encounter)
 
-    return boss_log
+    return save_boss_target_outcomes(boss_log, encounter, party_before)
 
 def calculate_boss_damage_result(encounter, base_damage):
     base_damage = max(0, base_damage)
@@ -4586,8 +4627,6 @@ def build_student_dungeon_context(request, session):
     )
 
     run = None
-    connected_rooms = []
-    connected_room_ids = []
     generated_rooms = []
     recent_attempts = []
     latest_attempt = None
@@ -4663,7 +4702,7 @@ def build_student_dungeon_context(request, session):
             generated_rooms = (
                 run.generated_rooms
                 .select_related("source_room","source_template")
-                .all()
+                .order_by("room_number", "id")
             )
             current_turn_character = run.current_turn_character
             is_current_turn = (
@@ -4673,29 +4712,6 @@ def build_student_dungeon_context(request, session):
             )
 
         if run and run.current_room:
-            connections = (
-                DungeonRunConnection.objects
-                .filter(
-                    models.Q(from_room=run.current_room)
-                    | models.Q(to_room=run.current_room)
-                )
-                .select_related(
-                    "from_room",
-                    "to_room",
-                    "from_room__source_room",
-                    "to_room__source_room",
-                    "from_room__source_template",
-                    "to_room__source_template",
-                )
-            )
-
-            connected_rooms = [
-                connection.other_room(run.current_room)
-                for connection in connections
-            ]
-
-            connected_room_ids = [room.id for room in connected_rooms]
-
             recent_attempts = []
             latest_attempt = None
 
@@ -4839,6 +4855,7 @@ def build_student_dungeon_context(request, session):
                         and log.action_type in [
                             BossActionLog.ActionType.BASIC_ATTACK,
                             BossActionLog.ActionType.BOSS_SKILL,
+                            BossActionLog.ActionType.ITEM_USE,
                         ]
                     )
                 ),
@@ -4909,8 +4926,6 @@ def build_student_dungeon_context(request, session):
         "character": character,
         "membership": membership,
         "run": run,
-        "connected_rooms": connected_rooms,
-        "connected_room_ids": connected_room_ids,
         "generated_rooms": generated_rooms,
         "recent_attempts": recent_attempts,
         "latest_attempt": latest_attempt,
@@ -4974,6 +4989,17 @@ def character_create(request, join_code):
     if participant is None:
         return redirect("sessions:join_session", join_code=session.join_code)
 
+    if session.current_step == "party_setup" and session.status != GameSession.Status.ACTIVE:
+        return redirect("sessions:student_waiting_room", join_code=join_code)
+
+    enrollment = PartyEnrollment.objects.filter(
+        participant=participant, party__session=session,
+    ).select_related("party").first()
+    # Existing sessions created before party-first setup retain their old path.
+    if session.current_step == "party_setup":
+        if enrollment is None or not PartyDungeonRun.objects.filter(party=enrollment.party).exists():
+            return redirect("fantasy_roles:party_lobby", join_code=join_code)
+
     existing_character = PlayerCharacter.objects.filter(
         session=session,
         participant=participant,
@@ -5019,7 +5045,25 @@ def character_create(request, join_code):
             player_character = form.save(commit=False)
             player_character.session = session
             player_character.participant = participant
-            player_character.save()
+            with transaction.atomic():
+                player_character.save()
+                if enrollment is not None:
+                    party = enrollment.party
+                    PartyMember.objects.get_or_create(
+                        character=player_character,
+                        defaults={"party": party, "order": party.members.count() + 1},
+                    )
+                    if party.current_dm_id is None:
+                        party.current_dm = player_character
+                        party.save(update_fields=["current_dm"])
+                    run = PartyDungeonRun.objects.filter(party=party).first()
+                    if run and run.status == PartyDungeonRun.Status.SELECTED:
+                        ready = not party.enrollments.exclude(
+                            participant__fantasy_character__isnull=False,
+                        ).exists()
+                        if ready:
+                            generate_dungeon_run(run)
+                            ensure_run_has_turn(run)
 
             return redirect(
                 "fantasy_roles:character_detail",
@@ -5042,6 +5086,32 @@ def character_create(request, join_code):
             "initial_step": initial_step,
         },
     )
+
+
+def party_lobby(request, join_code):
+    """Route a guest through assignment, voting, then character creation."""
+    session = get_object_or_404(
+        GameSession, join_code=join_code,
+        game_template__code=GameTemplate.GameCode.FANTASY_ROLES,
+    )
+    participant = get_student_participant(request, session)
+    if participant is None:
+        return redirect("sessions:join_session", join_code=join_code)
+    if session.status != GameSession.Status.ACTIVE:
+        return redirect("sessions:student_waiting_room", join_code=join_code)
+    enrollment = PartyEnrollment.objects.filter(
+        participant=participant, party__session=session,
+    ).select_related("party").first()
+    if enrollment is None:
+        return render(request, "fantasy_roles/party_lobby.html", {
+            "session": session, "participant": participant, "party": None,
+        })
+    run = PartyDungeonRun.objects.filter(party=enrollment.party).select_related("dungeon").first()
+    if run is None:
+        return redirect("fantasy_roles:student_dungeon_select", join_code=join_code)
+    if not PlayerCharacter.objects.filter(participant=participant, session=session).exists():
+        return redirect("fantasy_roles:character_create", join_code=join_code)
+    return redirect("fantasy_roles:student_party_detail", join_code=join_code)
 
 def character_detail(request, join_code):
     session = get_object_or_404(
@@ -5160,132 +5230,69 @@ def teacher_party_setup(request, join_code):
 
     if request.method == "POST":
         action = request.POST.get("action")
-
         if action == "create_party":
             party_name = request.POST.get("party_name", "").strip()
-
             if not party_name:
-                party_count = AdventuringParty.objects.filter(session=session).count() + 1
-                party_name = f"Party {party_count}"
-
-            AdventuringParty.objects.get_or_create(
-                session=session,
-                name=party_name,
-            )
-
+                party_name = f"Party {AdventuringParty.objects.filter(session=session).count() + 1}"
+            AdventuringParty.objects.get_or_create(session=session, name=party_name)
         elif action == "add_member":
-            party_id = request.POST.get("party_id")
-            character_id = request.POST.get("character_id")
-
-            party = get_object_or_404(
-                AdventuringParty,
-                id=party_id,
-                session=session,
-            )
-
-            character = get_object_or_404(
-                PlayerCharacter,
-                id=character_id,
-                session=session,
-            )
-
-            if PartyMember.objects.filter(character=character).exists():
-                messages.warning(
-                    request,
-                    f"{character.character_name} is already assigned to a party.",
+            with transaction.atomic():
+                party = get_object_or_404(
+                    AdventuringParty.objects.select_for_update(),
+                    pk=request.POST.get("party_id"), session=session,
                 )
-            elif party.members.count() >= 4:
-                messages.warning(
-                    request,
-                    f"{party.name} already has 4 members.",
+                participant = get_object_or_404(
+                    Participant, pk=request.POST.get("participant_id"), session=session,
                 )
-            else:
-                PartyMember.objects.create(
-                    party=party,
-                    character=character,
-                    order=party.members.count() + 1,
-                )
-
+                if PartyEnrollment.objects.filter(participant=participant).exists():
+                    messages.warning(request, "This student is already assigned to a party.")
+                elif party.enrollments.count() >= 4 or party.members.count() >= 4:
+                    messages.warning(request, "This party already has four students.")
+                else:
+                    PartyEnrollment.objects.create(party=party, participant=participant)
+                    # Only an unfinished vote needs to be restarted.
+                    if not PartyDungeonRun.objects.filter(party=party).exists():
+                        party.dungeon_votes.all().delete()
         elif action == "remove_member":
-            member_id = request.POST.get("member_id")
-
-            member = get_object_or_404(
-                PartyMember,
-                id=member_id,
-                party__session=session,
+            enrollment = get_object_or_404(
+                PartyEnrollment, pk=request.POST.get("member_id"), party__session=session,
             )
-
-            party = member.party
-
-            if party.current_dm_id == member.character_id:
-                party.current_dm = None
-                party.save()
-
-            member.delete()
-
+            if PartyDungeonRun.objects.filter(party=enrollment.party).exists():
+                messages.warning(request, "This party has finished voting and cannot remove members.")
+            elif PlayerCharacter.objects.filter(participant=enrollment.participant).exists():
+                messages.warning(request, "A student with a character cannot be removed from their party.")
+            else:
+                enrollment.party.dungeon_votes.all().delete()
+                enrollment.delete()
         elif action == "set_dm":
-            member_id = request.POST.get("member_id")
-
             member = get_object_or_404(
-                PartyMember,
-                id=member_id,
-                party__session=session,
+                PartyMember, pk=request.POST.get("member_id"), party__session=session,
             )
-
-            party = member.party
-            party.current_dm = member.character
-            party.save()
-
+            member.party.current_dm = member.character
+            member.party.save(update_fields=["current_dm"])
         elif action == "delete_party":
-            party_id = request.POST.get("party_id")
-
             party = get_object_or_404(
-                AdventuringParty,
-                id=party_id,
-                session=session,
+                AdventuringParty, pk=request.POST.get("party_id"), session=session,
             )
-
-            party.delete()
-
-        return redirect(
-            "fantasy_roles:teacher_party_setup",
-            join_code=session.join_code,
-        )
-
-    characters = (
-        PlayerCharacter.objects
-        .filter(session=session)
-        .select_related(
-            "participant",
-            "character_class",
-        )
-        .order_by("participant__joined_at", "character_name")
-    )
-
-    unassigned_characters = characters.filter(
-        party_membership__isnull=True,
-    )
+            if PartyDungeonRun.objects.filter(party=party).exists() or party.members.exists():
+                messages.warning(request, "A party with a dungeon or characters cannot be deleted.")
+            else:
+                party.delete()
+        return redirect("fantasy_roles:teacher_party_setup", join_code=session.join_code)
 
     parties = (
-        AdventuringParty.objects
-        .filter(session=session)
-        .prefetch_related(
-            "members__character__participant",
-            "members__character__character_class",
-        )
+        AdventuringParty.objects.filter(session=session)
+        .prefetch_related("enrollments__participant", "enrollments__participant__fantasy_character", "members__character")
         .order_by("created_at", "name")
     )
-
-    return render(
-        request,
-        "fantasy_roles/teacher_party_setup.html",
-        {
-            "session": session,
-            "characters": characters,
-            "unassigned_characters": unassigned_characters,
-            "parties": parties,
-        },
-    )
+    unassigned_participants = Participant.objects.filter(
+        session=session, fantasy_party_enrollment__isnull=True,
+    ).order_by("joined_at", "pk")
+    return render(request, "fantasy_roles/teacher_party_setup.html", {
+        "session": session,
+        "parties": parties,
+        "unassigned_participants": unassigned_participants,
+    })
 
 @login_required
 def teacher_dungeon_setup(request, join_code):
@@ -5482,6 +5489,8 @@ def student_dungeon_detail(request, join_code):
     if context["character"] is None:
         return redirect("fantasy_roles:character_create", join_code=session.join_code)
 
+    context["last_authored_response"] = previous_authored_response(context["character"])
+
     return render(
         request,
         "fantasy_roles/student_dungeon_detail.html",
@@ -5530,140 +5539,72 @@ def student_inventory_panel(request, join_code):
         context,
     )
 
+def party_dungeon_vote(request, session, participant):
+    if session.status != GameSession.Status.ACTIVE:
+        return redirect("sessions:student_waiting_room", join_code=session.join_code)
+    enrollment = PartyEnrollment.objects.filter(
+        participant=participant, party__session=session,
+    ).select_related("party").first()
+    if enrollment is None:
+        return redirect("fantasy_roles:party_lobby", join_code=session.join_code)
+    party = enrollment.party
+    if PartyDungeonRun.objects.filter(party=party).exists():
+        return redirect("fantasy_roles:party_lobby", join_code=session.join_code)
+
+    if request.method == "POST":
+        dungeon = get_object_or_404(
+            Dungeon, pk=request.POST.get("dungeon_id"), is_active=True,
+        )
+        with transaction.atomic():
+            party = AdventuringParty.objects.select_for_update().get(pk=party.pk)
+            if not PartyDungeonRun.objects.filter(party=party).exists():
+                DungeonVote.objects.update_or_create(
+                    party=party, participant=participant,
+                    defaults={"dungeon": dungeon},
+                )
+                enrolled_count = party.enrollments.count()
+                votes = list(party.dungeon_votes.values("dungeon_id").annotate(
+                    total=Count("id"),
+                ).order_by("-total", "dungeon_id"))
+                if enrolled_count and sum(vote["total"] for vote in votes) == enrolled_count:
+                    if len(votes) > 1 and votes[0]["total"] == votes[1]["total"]:
+                        party.dungeon_votes.all().delete()
+                        messages.info(request, "The vote was tied. Everyone can vote again.")
+                    else:
+                        PartyDungeonRun.objects.create(
+                            party=party, dungeon_id=votes[0]["dungeon_id"],
+                            status=PartyDungeonRun.Status.SELECTED,
+                        )
+                        # Older sessions can already have characters when voting begins.
+                        if party.enrollments.count() == party.members.count():
+                            run = PartyDungeonRun.objects.get(party=party)
+                            generate_dungeon_run(run)
+                            ensure_run_has_turn(run)
+                        messages.success(request, "The party has chosen its dungeon. Create your character next.")
+        return redirect("fantasy_roles:student_dungeon_select", join_code=session.join_code)
+
+    dungeons = Dungeon.objects.filter(is_active=True).order_by("order", "name")
+    current_vote = DungeonVote.objects.filter(
+        party=party, participant=participant,
+    ).first()
+    votes_cast = party.dungeon_votes.count()
+    return render(request, "fantasy_roles/party_dungeon_vote.html", {
+        "session": session, "participant": participant, "party": party,
+        "dungeons": dungeons, "current_vote": current_vote,
+        "votes_cast": votes_cast, "voters_total": party.enrollments.count(),
+    })
+
+
 def student_dungeon_select(request, join_code):
     session = get_object_or_404(
         GameSession,
         join_code=join_code,
         game_template__code=GameTemplate.GameCode.FANTASY_ROLES,
     )
-
     participant = get_student_participant(request, session)
-
     if participant is None:
-        return redirect("sessions:join_session", join_code=session.join_code)
-
-    character = get_object_or_404(
-        PlayerCharacter,
-        session=session,
-        participant=participant,
-    )
-
-    membership = (
-        PartyMember.objects
-        .filter(character=character)
-        .select_related("party", "party__current_dm")
-        .first()
-    )
-
-    if membership is None:
-        return redirect(
-            "fantasy_roles:student_party_detail",
-            join_code=session.join_code,
-        )
-
-    existing_run = (
-        PartyDungeonRun.objects
-        .filter(party=membership.party)
-        .select_related("dungeon", "current_room", "selected_by_character")
-        .first()
-    )
-
-    is_current_dm = membership.party.current_dm_id == character.id
-
-    if request.method == "POST":
-        if existing_run:
-            messages.warning(
-                request,
-                "Your party has already chosen a dungeon.",
-            )
-            return redirect(
-                "fantasy_roles:student_dungeon_detail",
-                join_code=session.join_code,
-            )
-
-        if not is_current_dm:
-            messages.warning(
-                request,
-                "Only the current DM can choose the dungeon for the party.",
-            )
-            return redirect(
-                "fantasy_roles:student_dungeon_select",
-                join_code=session.join_code,
-            )
-
-        dungeon_id = request.POST.get("dungeon_id")
-
-        dungeon = get_object_or_404(
-            Dungeon,
-            id=dungeon_id,
-            is_active=True,
-        )
-
-        run = PartyDungeonRun.objects.create(
-            party=membership.party,
-            dungeon=dungeon,
-            selected_by_character=character,
-            status=PartyDungeonRun.Status.SELECTED,
-        )
-
-        generate_dungeon_run(run)
-        ensure_run_has_turn(run)
-
-        messages.success(
-            request,
-            f"Your party chose {dungeon.name}.",
-        )
-
-        return redirect(
-            "fantasy_roles:student_dungeon_detail",
-            join_code=session.join_code,
-        )
-
-    dungeons = (
-        Dungeon.objects
-        .filter(is_active=True)
-        .prefetch_related("vocabulary_sets")
-    )
-
-    vocabulary_by_dungeon = {}
-
-    for dungeon in dungeons:
-        vocabulary_by_dungeon[dungeon.id] = (
-            dungeon.vocabulary_sets
-            .filter(english_level=character.english_level)
-            .first()
-        )
-
-    dungeons = Dungeon.objects.filter(is_active=True).order_by("order", "name")
-
-    dungeon_cards = []
-
-    for dungeon in dungeons:
-        vocabulary_set = DungeonVocabularySet.objects.filter(
-            dungeon=dungeon,
-            english_level=character.english_level,
-        ).first()
-
-        dungeon_cards.append(
-            {
-                "dungeon": dungeon,
-                "vocabulary_set": vocabulary_set,
-            }
-        )
-
-    return render(
-        request,
-        "fantasy_roles/student_dungeon_select.html",
-        {
-            "session": session,
-            "participant": participant,
-            "character": character,
-            "membership": membership,
-            "existing_run": existing_run,
-            "is_current_dm": is_current_dm,
-            "dungeon_cards": dungeon_cards,
-        },
-    )
+        return redirect("sessions:join_session", join_code=join_code)
+    return party_dungeon_vote(request, session, participant)
 
 # ============================================================
 # Room action views
@@ -5758,6 +5699,9 @@ def submit_room_action(request, join_code):
             request,
             "Write at least one complete idea before taking your action.",
         )
+        return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
+
+    if reject_repeated_response(request, character, production_response):
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     action_text = production_response
@@ -6014,6 +5958,8 @@ def submit_room_action(request, join_code):
             f"Lucky Charm: roll bonus +{item_roll_bonus}."
         )
 
+    life_before = character.current_life
+    ap_before = character.current_action_points
     if not spend_character_ap(character, ap_cost):
         messages.warning(
             request,
@@ -6324,6 +6270,7 @@ def submit_room_action(request, join_code):
         difficulty_at_roll=effective_difficulty if die_roll is not None else None,
         success=success,
         damage_taken=damage_taken,
+        resource_snapshot=build_room_resource_snapshot(character, life_before, ap_before),
         item_awarded=item_awarded,
         result_text=result_text,
         challenge_round=room.challenge_round,
@@ -6391,8 +6338,6 @@ def submit_room_action(request, join_code):
             attempt.result_text = result_text
             attempt.save(update_fields=["result_text"])
 
-    messages.info(request, result_text)
-
     return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
 def use_room_item(request, join_code):
@@ -6454,6 +6399,19 @@ def use_room_item(request, join_code):
             messages.warning(request, "This item cannot be used in rooms.")
             return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
+        life_before = character.current_life
+        ap_before = character.current_action_points
+        party_resources_before = {
+            member.character_id: {
+                "name": member.character.character_name,
+                "life_before": member.character.current_life,
+                "ap_before": member.character.current_action_points,
+                "max_life": member.character.character_class.max_life,
+                "max_ap": member.character.character_class.action_points,
+            }
+            for member in PartyMember.objects.filter(party=membership.party)
+            .select_related("character", "character__character_class")
+        }
         item_result = apply_party_item_effect(
             run=run,
             party=membership.party,
@@ -6468,6 +6426,24 @@ def use_room_item(request, join_code):
         if item_result.get("cleared_room"):
             update_run_status_after_room_result(run)
 
+        resource_snapshot = build_room_resource_snapshot(character, life_before, ap_before)
+        party_resources = []
+        for member in PartyMember.objects.filter(party=membership.party).select_related("character"):
+            before = party_resources_before.get(member.character_id)
+            if before is None:
+                continue
+            member.character.refresh_from_db(fields=["current_life", "current_action_points"])
+            life_after = member.character.current_life
+            ap_after = member.character.current_action_points
+            if life_after != before["life_before"] or ap_after != before["ap_before"]:
+                party_resources.append({
+                    **before,
+                    "life_after": life_after,
+                    "ap_after": ap_after,
+                })
+        if party_resources:
+            resource_snapshot["party"] = party_resources
+
         RoomAttempt.objects.create(
             room=room,
             character=character,
@@ -6480,6 +6456,7 @@ def use_room_item(request, join_code):
             difficulty_at_roll=None,
             success=True,
             damage_taken=0,
+            resource_snapshot=resource_snapshot,
             result_text=item_result["result_text"],
             challenge_round=room.challenge_round,
         )
@@ -6488,7 +6465,7 @@ def use_room_item(request, join_code):
 
     return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
-def move_to_room(request, join_code, room_id):
+def continue_to_next_room(request, join_code):
     session = get_object_or_404(
         GameSession,
         join_code=join_code,
@@ -6522,7 +6499,7 @@ def move_to_room(request, join_code, room_id):
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     if membership.party.current_dm_id != character.id:
-        messages.warning(request, "Only the current DM can move the party.")
+        messages.warning(request, "Only the current Leader can move the party.")
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     if run.current_room is None:
@@ -6533,21 +6510,16 @@ def move_to_room(request, join_code, room_id):
         messages.warning(request, "Clear the current room before moving.")
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
-    target_room = get_object_or_404(
-        DungeonRunRoom,
-        id=room_id,
-        run=run,
+    target_room = (
+        run.generated_rooms
+        .filter(room_number__gt=run.current_room.room_number, is_cleared=False)
+        .exclude(room_type=DungeonRunRoom.RoomType.BOSS)
+        .order_by("room_number", "id")
+        .first()
     )
 
-    connection_exists = DungeonRunConnection.objects.filter(
-        run=run,
-    ).filter(
-        models.Q(from_room=run.current_room, to_room=target_room)
-        | models.Q(from_room=target_room, to_room=run.current_room)
-    ).exists()
-
-    if not connection_exists:
-        messages.warning(request, "That room is not connected to your current room.")
+    if target_room is None:
+        messages.warning(request, "There is no next room to enter.")
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     run.current_room = target_room
@@ -6672,29 +6644,28 @@ def retry_dungeon_run(request, join_code, run_id):
         return redirect("fantasy_roles:teacher_dungeon_setup", join_code=session.join_code)
 
     with transaction.atomic():
+        run = PartyDungeonRun.objects.select_for_update().select_related(
+            "party", "dungeon",
+        ).get(pk=run.pk)
+        if run.status != PartyDungeonRun.Status.FAILED:
+            messages.warning(request, "Only failed dungeon runs can be retried.")
+            return redirect("fantasy_roles:teacher_dungeon_setup", join_code=session.join_code)
         party = run.party
-
-        run.current_room = None
-        run.current_turn_character = None
-        run.turn_number = 1
-        run.status = PartyDungeonRun.Status.SELECTED
-        run.failure_reason = PartyDungeonRun.FailureReason.NONE
-        run.save(
-            update_fields=[
-                "current_room",
-                "current_turn_character",
-                "turn_number",
-                "status",
-                "failure_reason",
-                "updated_at",
-            ]
+        dungeon = run.dungeon
+        previous_source_room_ids = list(
+            run.generated_rooms.order_by("room_number", "pk").values_list(
+                "source_room_id", flat=True,
+            )
         )
-
+        # The old run owns its rooms, room effects, boss encounter and combat
+        # effects, item run effects, and action logs. Cascading the run clears
+        # all of them before generating the next attempt.
+        run.delete()
         PartyInventoryItem.objects.filter(party=party).delete()
-
-        RoomAttempt.objects.filter(room__run=run).delete()
-        DungeonRunConnection.objects.filter(run=run).delete()
-        DungeonRunRoom.objects.filter(run=run).delete()
+        new_run = PartyDungeonRun.objects.create(
+            party=party, dungeon=dungeon,
+            status=PartyDungeonRun.Status.SELECTED,
+        )
 
         party_members = (
             PartyMember.objects
@@ -6716,12 +6687,14 @@ def retry_dungeon_run(request, join_code, run_id):
                 ]
             )
 
-        generate_dungeon_run(run)
-        ensure_run_has_turn(run)
+        generate_dungeon_run(
+            new_run, previous_source_room_ids=previous_source_room_ids,
+        )
+        ensure_run_has_turn(new_run)
 
     messages.success(
         request,
-        f"{party.name} can retry {run.dungeon.name}.",
+        f"{party.name} can retry {dungeon.name}.",
     )
 
     return redirect("fantasy_roles:teacher_dungeon_setup", join_code=session.join_code)
@@ -6748,7 +6721,7 @@ def start_boss_fight(request, join_code):
     party = membership.party
 
     if party.current_dm_id != character.id:
-        messages.error(request, "Only the current DM can start the boss fight.")
+        messages.error(request, "Only the current Leader can start the boss fight.")
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     run = get_object_or_404(
@@ -6877,7 +6850,7 @@ def activate_boss_ability(request, join_code):
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     if membership.party.current_dm_id != character.id:
-        messages.error(request, "Only the current DM can activate boss abilities.")
+        messages.error(request, "Only the current Leader can activate boss abilities.")
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     run = get_object_or_404(
@@ -6961,6 +6934,9 @@ def boss_basic_attack(request, join_code):
             request,
             "Write at least one battle command before taking your boss action.",
         )
+        return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
+
+    if reject_repeated_response(request, character, production_response):
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     if not can_attack:
@@ -7134,6 +7110,9 @@ def boss_pass_turn(request, join_code):
         )
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
+    if not forced_pass and reject_repeated_response(request, character, production_response):
+        return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
+
     with transaction.atomic():
         encounter = BossEncounter.objects.select_for_update().get(id=encounter.id)
 
@@ -7248,6 +7227,9 @@ def boss_use_skill(request, join_code):
             request,
             "Write at least one battle command before taking your boss action.",
         )
+        return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
+
+    if reject_repeated_response(request, character, production_response):
         return redirect("fantasy_roles:student_dungeon_detail", join_code=session.join_code)
 
     skill_id = request.POST.get("skill_id")

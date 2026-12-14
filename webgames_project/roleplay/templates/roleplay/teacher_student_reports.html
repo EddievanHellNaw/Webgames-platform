@@ -503,8 +503,10 @@
                                 >
 
 
+                                <label for="feedback-{{ submission.id }}">Feedback for {{ participant.display_name }}, round {{ assignment.round_number }}</label>
                                 <textarea
                                     class="rpr-feedback-input"
+                                    id="feedback-{{ submission.id }}"
                                     name="teacher_feedback"
                                     placeholder="Write feedback for this student..."
                                 >{{ submission.teacher_feedback }}</textarea>

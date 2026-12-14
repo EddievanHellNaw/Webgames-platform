@@ -1,3 +1,5 @@
+"""Allocate per-round role slots and preserve the assigned card text."""
+
 import secrets
 
 from django.db import transaction
@@ -299,6 +301,8 @@ def assign_roles_to_run(
 
     else:
 
+        # Bounded retries favor a new role without risking an endless search
+        # when a no-repeat assignment is impossible at this class size.
         for _ in range(200):
 
             candidate_pool = list(role_pool)

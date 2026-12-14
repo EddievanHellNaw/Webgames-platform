@@ -1,3 +1,5 @@
+"""Apply team decisions and reconstruct Adventure state from saved choices."""
+
 from django.db import transaction
 
 from .models import (
@@ -127,6 +129,7 @@ def get_available_choices(team):
 
 
 def automatic_route_matches(route, team):
+    """A route is eligible only when every configured condition passes."""
     flags = set(team.story_flags or [])
 
     required_flags = set(
@@ -241,6 +244,8 @@ def resolve_automatic_stations(team):
             )
         )
 
+        # Routes are priority ordered above; the first match wins. An
+        # unconditional fallback belongs last so conditions get a chance.
         matching_route = None
 
         for route in routes:
@@ -394,6 +399,8 @@ def submit_team_decision(
         choice.bio_horror_delta
     )
 
+    # Copy the JSON-backed mapping before applying this card's signed effects.
+    # Missing custom weights start at zero for each team.
     scores = dict(team.weight_scores or {})
     for effect in choice.weight_effects.select_related("weight"):
         key = effect.weight.slug

@@ -1,5 +1,7 @@
 import csv
 
+"""Treasure Hunt gallery, draft/submission flow, teacher monitor, and export."""
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -75,6 +77,7 @@ def student_gallery(request, join_code):
 
 
 def save_report(request, join_code):
+    """Save a draft or submit a report once its required questions are answered."""
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
     run, participant = _get_student_run(request, join_code)
@@ -92,6 +95,7 @@ def save_report(request, join_code):
             messages.info(request, "You have already submitted this report.")
             return redirect("treasure_hunt:student_gallery", join_code=join_code)
 
+        # Codes, not display prompts, are the stable keys in the JSON report.
         answers = {
             q.code: request.POST.get(f"answer_{q.code}", "").strip()[:MAX_ANSWER_LENGTH]
             for q in questions
@@ -124,6 +128,8 @@ def teacher_monitor(request, join_code):
         game_session__teacher=request.user,
     )
     questions = list(run.exhibition.questions.all())
+    # Index once by participant ID rather than scan every report for each
+    # student in the roster (including students who have not started).
     reports = {
         report.participant_id: report
         for report in run.reports.select_related("participant")

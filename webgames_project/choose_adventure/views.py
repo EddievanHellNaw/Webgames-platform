@@ -1,3 +1,5 @@
+"""Adventure setup, team play, teacher intervention, and report endpoints."""
+
 import math
 import random
 

@@ -136,47 +136,11 @@
       </div>
     </details>
 
-    <details class="fr-corner-popover fr-dungeon-header-tool is-map fr-map-popover">
-      <summary
-        class="fr-room-action-orb is-map"
-        aria-label="Open dungeon map"
-        title="Open dungeon map"
-      >
-        {% include "fantasy_roles/partials/_png_icon.html" with name="map" extra_class="fr-room-action-icon" alt="Map" %}
-      </summary>
-
-      <div class="fr-corner-popover-panel fr-dungeon-header-popover-panel fr-map-popover-panel">
-        <div class="fr-popover-heading">
-          <span class="fr-kicker">Dungeon Map</span>
-          <strong>{{ run.dungeon.name }}</strong>
-        </div>
-
-        {% include "fantasy_roles/partials/_dungeon_map_panel.html" %}
-      </div>
-    </details>
-
-    <details class="fr-corner-popover fr-dungeon-header-tool is-log fr-party-log-popover">
-      <summary
-        class="fr-room-action-orb is-log"
-        aria-label="Open party log"
-        title="Open party log"
-      >
-        {% include "fantasy_roles/partials/_png_icon.html" with name="log" extra_class="fr-room-action-icon" alt="Party log" %}
-      </summary>
-
-      <div class="fr-corner-popover-panel fr-dungeon-header-popover-panel fr-party-log-popover-panel">
-        <div class="fr-popover-heading">
-          <span class="fr-kicker">Party Log</span>
-          <strong>Recent Actions</strong>
-        </div>
-
-        {% include "fantasy_roles/partials/_activity_feed.html" %}
-      </div>
-    </details>
   </div>
 {% endif %}
 </section>
 {% endif %}
+{% include "fantasy_roles/partials/_dungeon_progress_panel.html" %}
 {% if boss_encounter %}
   {% if boss_encounter.status == "WON" or boss_encounter.status == "LOST" %}
     {% with boss_slug=boss_encounter.current_boss_name|slugify %}
@@ -187,14 +151,36 @@
           data-encounter-id="{{ boss_encounter.id }}"
           data-status="{{ boss_encounter.status }}"
           data-boss-name="{{ boss_encounter.current_boss_name|escape }}"
+          data-boss-portrait-url="{% if boss_encounter.phase == 'RAGE' and boss_encounter.boss.rage_image %}{{ boss_encounter.boss.rage_image.url }}{% elif boss_encounter.boss.image %}{{ boss_encounter.boss.image.url }}{% endif %}"
           data-image-url="{% if boss_encounter.status == 'WON' %}{% static victory_path %}{% else %}{% static defeat_path %}{% endif %}"
           data-text="{% if boss_encounter.status == 'WON' %}{{ boss_encounter.boss.victory_text|default:'The boss falls. The realm is saved.'|escape }}{% else %}{{ boss_encounter.boss.defeat_text|default:'The party falls. Darkness claims the realm.'|escape }}{% endif %}"
-        ></div>
+        >
+          {% for member in party_members %}
+            {% with hero=member.character %}
+              {% with portrait=hero.selected_image %}
+                <span
+                  data-outcome-hero
+                  data-character-name="{{ hero.character_name }}"
+                  data-portrait-url="{% if portrait %}{{ portrait.url }}{% endif %}"
+                ></span>
+              {% endwith %}
+            {% endwith %}
+          {% endfor %}
+        </div>
       {% endwith %}
     {% endwith %}
   {% endif %}
 {% endif %}
-  {% if run.status == "FAILED" %}
+  {% if run.status == "CLEARED" %}
+    <section class="fr-panel" aria-labelledby="dungeon-cleared-heading">
+      <div class="fr-panel-heading">
+        <span class="fr-kicker">Dungeon complete</span>
+        <strong id="dungeon-cleared-heading">Your party cleared {{ run.dungeon.name }}.</strong>
+      </div>
+      <p class="fr-muted-text">The final encounter is over. Your party's progress and activity are below.</p>
+    </section>
+    {% include "fantasy_roles/partials/_activity_feed.html" %}
+  {% elif run.status == "FAILED" %}
     {% include "fantasy_roles/partials/_game_over_panel.html" %}
 
     {% include "fantasy_roles/partials/_activity_feed.html" %}
@@ -222,46 +208,9 @@
 </section>
   {% endif %}
 
-  {% if latest_attempt %}
-  {% with character_portrait=latest_attempt.character.selected_image %}
-    {% with attempt_room_image=latest_attempt.room.display_image %}
-      <div
-        id="latest-attempt-payload"
-        hidden
-        data-attempt-id="{{ latest_attempt.id }}"
-        data-action-type="{{ latest_attempt.action_type }}"
-        data-character-id="{{ latest_attempt.character_id }}"
-        data-character-name="{{ latest_attempt.character.character_name }}"
-        data-production-response="{% if latest_attempt.production_response %}{{ latest_attempt.production_response|escape }}{% else %}{{ latest_attempt.action_text|escape }}{% endif %}"
-        data-character-image="{% if character_portrait %}{{ character_portrait.url }}{% endif %}"
-        data-character-current-life="{{ latest_attempt.character.current_life }}"
-        data-character-max-life="{{ latest_attempt.character.character_class.max_life }}"
-        data-character-current-ap="{{ latest_attempt.character.current_action_points }}"
-        data-character-max-ap="{{ latest_attempt.character.character_class.action_points }}"
-        data-skill-name="{% if latest_attempt.skill_used %}{{ latest_attempt.skill_used.name|escape }}{% endif %}"
-        data-skill-ap-cost="{% if latest_attempt.skill_used %}{{ latest_attempt.skill_used.ap_cost }}{% else %}0{% endif %}"
-        data-success="{{ latest_attempt.success|yesno:'true,false' }}"
-        data-die-roll="{{ latest_attempt.die_roll|default:'' }}"
-        data-roll-bonus="{{ latest_attempt.roll_bonus|default:'0' }}"
-        data-final-total="{{ latest_attempt.final_roll_total|default:'' }}"
-        data-difficulty="{{ latest_attempt.difficulty_at_roll|default:'' }}"
-        data-damage="{{ latest_attempt.damage_taken|default:'0' }}"
-        data-item="{% if latest_attempt.item_awarded %}{{ latest_attempt.item_awarded.name }}{% endif %}"
-        data-result-text="{{ latest_attempt.result_text|escape }}"
-        data-room-id="{{ latest_attempt.room_id }}"
-        data-room-name="{{ latest_attempt.room.name|escape }}"
-        data-room-number="{{ latest_attempt.room.room_number }}"
-        data-room-type="{{ latest_attempt.room.get_room_type_display|escape }}"
-        data-room-cleared="{{ latest_attempt.room.is_cleared|yesno:'true,false' }}"
-        data-room-image="{% if attempt_room_image %}{{ attempt_room_image.url }}{% endif %}"
-        data-run-status="{{ run.status }}"
-      ></div>
-      {{ latest_attempt.roll_breakdown|json_script:"latest-attempt-roll-breakdown" }}
-      {{ latest_attempt.difficulty_breakdown|json_script:"latest-attempt-difficulty-breakdown" }}
-      {{ latest_attempt.damage_breakdown|json_script:"latest-attempt-damage-breakdown" }}
-    {% endwith %}
-  {% endwith %}
-{% endif %}
+  {% for attempt in recent_attempts reversed %}
+    {% include "fantasy_roles/partials/_attempt_animation_payload.html" with attempt=attempt is_latest=forloop.last %}
+  {% endfor %}
 
   {% if run and run.status == "ACTIVE" and run.current_room and not run.current_room.is_cleared %}
     {% with room_image=run.current_room.display_image %}

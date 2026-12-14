@@ -13,11 +13,11 @@
 
           {% if card.party.current_dm %}
             <span class="fr-status-pill is-gold">
-              DM: {{ card.party.current_dm.character_name }}
+              Leader: {{ card.party.current_dm.character_name }}
             </span>
           {% else %}
             <span class="fr-status-pill">
-              No DM
+              No Leader
             </span>
           {% endif %}
           {% if card.run.status == "FAILED" %}
@@ -136,21 +136,10 @@
               {% endif %}
             </div>
 
-            {% if card.party.current_dm %}
-              <h3>Waiting for Dungeon Choice</h3>
-
-              <p class="fr-muted-text">
-                {{ card.party.current_dm.character_name }} is the current DM.
-                They need to choose a dungeon from their party screen.
-              </p>
-            {% else %}
-              <h3>No Dungeon Master Yet</h3>
-
-              <p class="fr-muted-text">
-                Choose a Dungeon Master in Party Setup before the group selects
-                a dungeon.
-              </p>
-            {% endif %}
+            <h3>Waiting for Party Vote</h3>
+            <p class="fr-muted-text">
+              Each assigned student votes for a dungeon before character creation.
+            </p>
           </section>
         {% endif %}
 

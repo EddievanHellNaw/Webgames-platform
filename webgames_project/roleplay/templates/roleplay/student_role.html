@@ -1214,6 +1214,120 @@
     const loadedRound =
         {{ assignment.round_number }};
 
+    const draftPrefix = "roleplay-unsaved-{{ session.join_code }}-";
+    const draftKey = draftPrefix + loadedAssignmentId;
+    const previousDraftKey =
+        "roleplay-previous-notes-{{ session.join_code }}";
+
+    const reportForm = document.querySelector(
+        'input[name="assignment_id"]'
+    )?.closest("form");
+
+    function readDraft(key) {
+        try {
+            return JSON.parse(sessionStorage.getItem(key));
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function saveDraftLocally() {
+        if (!reportForm) return;
+
+        const fields = Array.from(
+            reportForm.querySelectorAll("textarea[name^='field_'], input[name^='field_']")
+        );
+        const changed = fields.filter(field => field.value !== field.defaultValue);
+        if (!changed.length) {
+            try { sessionStorage.removeItem(draftKey); } catch (error) { /* Storage is optional. */ }
+            return;
+        }
+
+        const notes = changed.map(field => ({
+            label: reportForm.querySelector(`label[for="${field.id}"]`)?.textContent.trim() || "Report note",
+            value: field.value
+        }));
+
+        try {
+            sessionStorage.setItem(draftKey, JSON.stringify({
+                assignmentId: loadedAssignmentId,
+                round: loadedRound,
+                notes
+            }));
+        } catch (error) {
+            // The page remains editable if browser storage is unavailable.
+        }
+    }
+
+    reportForm?.addEventListener("input", saveDraftLocally);
+
+    let previousDraftStorageKey = previousDraftKey;
+    let previousDraft = readDraft(previousDraftKey);
+    if (!previousDraft) {
+        try {
+            const olderKey = Object.keys(sessionStorage).find(key =>
+                key.startsWith(draftPrefix) && key !== draftKey
+            );
+            if (olderKey) {
+                previousDraftStorageKey = olderKey;
+                previousDraft = readDraft(olderKey);
+            }
+        } catch (error) {
+            // No recovered notes are available without browser storage.
+        }
+    }
+    if (previousDraft && previousDraft.assignmentId !== loadedAssignmentId) {
+        const recovery = document.createElement("section");
+        recovery.className = "rp-section-card";
+        recovery.setAttribute("aria-labelledby", "rp-saved-notes-title");
+
+        const title = document.createElement("h2");
+        title.id = "rp-saved-notes-title";
+        title.textContent = `Unsaved notes from round ${previousDraft.round}`;
+        recovery.appendChild(title);
+
+        const explanation = document.createElement("p");
+        explanation.textContent = "Your role changed before these notes were saved. Copy anything you need into this round's report.";
+        recovery.appendChild(explanation);
+
+        (previousDraft.notes || []).forEach(note => {
+            const label = document.createElement("strong");
+            label.textContent = note.label;
+            recovery.appendChild(label);
+            const value = document.createElement("p");
+            value.style.whiteSpace = "pre-wrap";
+            value.style.overflowWrap = "anywhere";
+            value.textContent = note.value;
+            recovery.appendChild(value);
+        });
+
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "rp-button rp-button-secondary";
+        clear.textContent = "Clear saved notes";
+        clear.addEventListener("click", () => {
+            sessionStorage.removeItem(previousDraftStorageKey);
+            recovery.remove();
+        });
+        recovery.appendChild(clear);
+        document.querySelector(".rp-container")?.prepend(recovery);
+    }
+
+    const currentDraft = readDraft(draftKey);
+    if (currentDraft && reportForm) {
+        const currentFields = Array.from(reportForm.querySelectorAll("textarea[name^='field_'], input[name^='field_']"));
+        const wasSaved = (currentDraft.notes || []).every(note => currentFields.some(input =>
+            reportForm.querySelector(`label[for="${input.id}"]`)?.textContent.trim() === note.label
+            && input.defaultValue === note.value
+        ));
+        if (wasSaved) sessionStorage.removeItem(draftKey);
+        else (currentDraft.notes || []).forEach(note => {
+            const field = Array.from(reportForm.querySelectorAll("textarea[name^='field_'], input[name^='field_']"))
+                .find(input => reportForm.querySelector(`label[for="${input.id}"]`)?.textContent.trim() === note.label);
+            if (field && field.value !== note.value) field.value = note.value;
+        });
+    }
+
 
     async function checkForNewRound() {
 
@@ -1242,6 +1356,12 @@
                 data.assignment_id !== loadedAssignmentId
             ) {
 
+                saveDraftLocally();
+                const unsaved = readDraft(draftKey);
+                if (unsaved) try {
+                    sessionStorage.setItem(previousDraftKey, JSON.stringify(unsaved));
+                    sessionStorage.removeItem(draftKey);
+                } catch (error) { /* Continue to the new round. */ }
                 window.location.reload();
 
             }

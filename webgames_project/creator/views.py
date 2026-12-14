@@ -1,3 +1,5 @@
+"""Teacher-owned activity editors shared by the three Creator Studio games."""
+
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -208,11 +210,13 @@ def content_edit(request, kind, pk):
 @login_required
 @require_http_methods(["GET", "POST"])
 def content_delete(request, kind, pk):
+    """Delete unused owned content while keeping activities referenced by any run."""
     require_studio_teacher(request)
     builder = BUILDERS.get(kind)
     if builder is None:
         raise Http404("Unknown activity type.")
     activity = get_object_or_404(builder["model"], pk=pk, created_by=request.user)
+    # Even an ended run still needs its source activity for reports and review.
     has_sessions = activity.runs.exists()
     if request.method == "POST":
         if has_sessions:
@@ -227,6 +231,8 @@ def content_delete(request, kind, pk):
                     AutomaticRoute.objects.filter(station__story=activity).delete()
                 activity.delete()
         except ProtectedError:
+            # A concurrent or other protected reference must roll back the
+            # whole operation, including Adventure's internal link deletions.
             messages.error(request, "This activity is referenced by other content and cannot be deleted.")
             return redirect("creator:edit", kind=kind, pk=pk)
         messages.success(request, f"{builder['label']} activity deleted.")

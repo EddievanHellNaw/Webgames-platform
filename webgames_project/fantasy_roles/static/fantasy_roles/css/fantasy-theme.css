@@ -7123,6 +7123,20 @@ body.fr-boss-battle-arrival #dungeon-live-panel .fr-panel {
     transform 500ms ease 260ms;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html:not(.fr-force-motion) .fr-boss-transformation-overlay,
+  html:not(.fr-force-motion) .fr-boss-transformation-card,
+  html:not(.fr-force-motion) .fr-boss-transformation-overlay.is-revealed .fr-boss-transform-form.is-rage,
+  html:not(.fr-force-motion) .fr-boss-transformation-overlay.is-shattering .fr-boss-transform-form.is-normal,
+  html:not(.fr-force-motion) .fr-boss-transformation-overlay.is-revealed .fr-boss-transformation-name {
+    transition: none;
+  }
+  html:not(.fr-force-motion) .fr-boss-transformation-overlay.is-shattering .fr-boss-transform-shard {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 .fr-boss-transformation-meta {
   display: flex;
   justify-content: center;

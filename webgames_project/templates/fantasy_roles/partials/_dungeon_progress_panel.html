@@ -1,0 +1,35 @@
+{% if generated_rooms %}
+  <nav class="fr-route-progress" aria-label="Dungeon Journey">
+    <ol class="fr-route-rail">
+      {% for room in generated_rooms %}
+        <li
+          class="fr-route-step fr-route-type-{{ room.room_type|lower }} {% if run.status == 'ACTIVE' and run.current_room_id == room.id %}is-current{% elif room.is_cleared %}is-complete{% else %}is-upcoming{% endif %}"
+          title="Room {{ room.room_number }}: {{ room.get_room_type_display }}{% if room.is_cleared %} — cleared{% elif run.current_room_id == room.id %} — current{% endif %}"
+          {% if run.status == 'ACTIVE' and run.current_room_id == room.id %}aria-current="step"{% endif %}
+        >
+          <span class="fr-route-node" aria-hidden="true">{% if room.is_cleared and run.current_room_id != room.id %}✓{% else %}{{ room.room_number }}{% endif %}</span>
+          <span class="fr-route-title">Room {{ room.room_number }}: {{ room.get_room_type_display }}{% if room.is_cleared %}, cleared{% elif run.current_room_id == room.id %}, current{% endif %}</span>
+        </li>
+      {% endfor %}
+      <li
+        class="fr-route-step fr-route-type-boss {% if run.status == 'CLEARED' %}is-complete{% elif run.status == 'BOSS_READY' or run.status == 'BOSS_ACTIVE' %}is-current{% else %}is-upcoming{% endif %}"
+        title="Final encounter: Boss"
+        {% if run.status == 'BOSS_READY' or run.status == 'BOSS_ACTIVE' %}aria-current="step"{% endif %}
+      >
+        <span class="fr-route-node" aria-hidden="true">{% if run.status == 'CLEARED' %}✓{% else %}★{% endif %}</span>
+        <span class="fr-route-title">Final encounter: Boss</span>
+      </li>
+    </ol>
+
+    {% if run.status == "ACTIVE" and run.current_room and run.current_room.is_cleared %}
+      {% if is_current_dm %}
+        <form method="post" action="{% url 'fantasy_roles:continue_to_next_room' session.join_code %}" class="fr-route-continue">
+          {% csrf_token %}
+          <button type="submit" class="fr-btn fr-btn-primary">Continue to Next Room</button>
+        </form>
+      {% else %}
+        <span class="fr-route-waiting">Waiting for the Leader to continue.</span>
+      {% endif %}
+    {% endif %}
+  </nav>
+{% endif %}

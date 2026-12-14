@@ -31,6 +31,19 @@
         margin: auto;
     }
 
+    .rpm-utility-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 28px;
+        margin-right: .75rem;
+    }
+
+    .rpm-round-unavailable {
+        max-width: 16rem;
+        color: #b8c8dc;
+        line-height: 1.4;
+    }
+
 
     .rpm-kicker {
         color: #448cff;
@@ -333,9 +346,9 @@
 <div class="rpm-page">
 
     <main class="rpm-container">
-        <a href="{% url 'sessions:teacher_session_report' session.join_code %}">Session analytics</a>
-        <a href="{% url 'sessions:teacher_recovery' session.join_code %}">Help a student rejoin</a>
-        <a href="{% url 'roleplay:export_reports' session.join_code %}">Export student work (CSV)</a>
+        <a class="rpm-utility-link" href="{% url 'sessions:teacher_session_report' session.join_code %}">Session analytics</a>
+        <a class="rpm-utility-link" href="{% url 'sessions:teacher_recovery' session.join_code %}">Help a student rejoin</a>
+        <a class="rpm-utility-link" href="{% url 'roleplay:export_reports' session.join_code %}">Export student work (CSV)</a>
 
 
         <header class="rpm-header">
@@ -371,12 +384,13 @@
                 </div>
 
 
+                {% if session.status == "ACTIVE" %}
                 <form
                     method="post"
                     action="{% url 'roleplay:reassign_roles' session.join_code %}"
                     onsubmit="
                         return confirm(
-                            'Start a new round? Existing reports will be preserved and every student will receive a new role.'
+                            'Start a new round? Existing reports will be preserved and every student will receive a new role. Ask students to save drafts first; any unsaved text will be shown to them for copying into the new round.'
                         );
                     "
                 >
@@ -392,6 +406,9 @@
                     </button>
 
                 </form>
+                {% else %}
+                  <p class="rpm-round-unavailable">New rounds are available only while the session is active.</p>
+                {% endif %}
 
             </div>
 

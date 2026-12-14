@@ -1,3 +1,5 @@
+"""Dungeon layout helpers; live runs keep designed edges and shuffle contents."""
+
 import random
 
 from django.db import transaction
@@ -76,6 +78,9 @@ def get_adjacent_positions(position):
 def generate_connected_grid_edges():
     """
     Creates a connected random graph over a 3x3 grid.
+
+    This helper is not used by generate_dungeon_run: live runs currently
+    retain the designed map and randomize room contents instead.
 
     The result is:
     - Always fully connected.
@@ -204,7 +209,7 @@ def choose_template_for_room(dungeon, room_type, used_template_ids):
     return template
 
 @transaction.atomic
-def generate_dungeon_run(run):
+def generate_dungeon_run(run, *, previous_source_room_ids=None):
     """
     Generates a dungeon run from the designed DungeonRoom map.
 
@@ -243,13 +248,18 @@ def generate_dungeon_run(run):
     content_rooms = slot_rooms[:]
     random.shuffle(content_rooms)
 
-    # Avoid an identical order when possible.
-    if (
-        len(content_rooms) > 1
-        and [room.id for room in content_rooms] == [room.id for room in slot_rooms]
-    ):
+    # First runs avoid the authored order; retries avoid the previous run's
+    # order, even when only two different permutations are possible.
+    forbidden_order = (
+        list(previous_source_room_ids)
+        if previous_source_room_ids is not None
+        else [room.id for room in slot_rooms]
+    )
+    if len(content_rooms) > 1 and [room.id for room in content_rooms] == forbidden_order:
         content_rooms = content_rooms[1:] + content_rooms[:1]
 
+    # Preserve slot identity separately from shuffled content: designed edges
+    # refer to source slot IDs, so this map lets us rebuild the same topology.
     generated_by_slot_id = {}
     generated_rooms = []
 
@@ -305,7 +315,8 @@ def generate_dungeon_run(run):
 
         created_connection_count += 1
 
-    # Fallback if no designed connections exist.
+    # If no designed edges exist, a simple chain keeps all generated rooms
+    # traversable without changing maps that already have connections.
     if created_connection_count == 0 and len(generated_rooms) > 1:
         for index in range(len(generated_rooms) - 1):
             DungeonRunConnection.objects.get_or_create(

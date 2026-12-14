@@ -1,0 +1,32 @@
+{% extends "fantasy_roles/base_fantasy.html" %}
+
+{% block title %}Dungeon Vote · {{ party.name }}{% endblock %}
+
+{% block content %}
+<section class="fr-panel">
+  <span class="fr-kicker">{{ party.name }}</span>
+  <h1>Vote for your dungeon</h1>
+  <p>Every party member gets one vote. You may change yours until everyone has voted. A tie starts a new round of voting.</p>
+  <p>{{ votes_cast }} of {{ voters_total }} votes submitted.</p>
+  {% if current_vote %}<p>Your current vote: <strong>{{ current_vote.dungeon.name }}</strong></p>{% endif %}
+</section>
+
+<section class="fr-party-board-grid">
+  {% for dungeon in dungeons %}
+    <article class="fr-panel">
+      {% if dungeon.image %}<img src="{{ dungeon.image.url }}" alt="" class="fr-dungeon-option-image">{% endif %}
+      <h2>{{ dungeon.name }}</h2>
+      <p>{{ dungeon.description }}</p>
+      <p>Difficulty {{ dungeon.difficulty_rating }}/5 · {{ dungeon.room_count }} rooms</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="dungeon_id" value="{{ dungeon.id }}">
+        <button class="fr-btn fr-btn-primary" type="submit">{% if current_vote.dungeon_id == dungeon.id %}Keep this vote{% else %}Vote for this dungeon{% endif %}</button>
+      </form>
+    </article>
+  {% empty %}
+    <article class="fr-panel"><p>No dungeons are available yet. Ask your teacher for help.</p></article>
+  {% endfor %}
+</section>
+<p><a class="fr-btn" href="{% url 'fantasy_roles:student_dungeon_select' session.join_code %}">Refresh vote status</a></p>
+{% endblock %}

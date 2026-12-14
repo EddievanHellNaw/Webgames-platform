@@ -12,6 +12,7 @@ from treasure_hunt.models import TreasureHuntRun
 
 
 def _group(title, counts, *, denominator=None):
+    """Keep dashboards brief; full individual answers belong in the CSV."""
     total = denominator if denominator is not None else sum(counts.values())
     return {
         "title": title,
@@ -44,6 +45,8 @@ def session_analytics(session):
         data["export_url"] = reverse("treasure_hunt:export_reports", args=[session.join_code])
         data["monitor_url"] = reverse("treasure_hunt:teacher_monitor", args=[session.join_code])
         reports = list(run.reports.select_related("participant"))
+        # Draft answers are visible to the teacher but not counted as final
+        # common answers in the class summary.
         submitted = [report for report in reports if report.submitted_at]
         data["summary"] = f"{len(submitted)} of {data['metrics'][0][1]} students submitted a report."
         data["metrics"] += [("Reports submitted", len(submitted)), ("Draft reports", len(reports) - len(submitted))]

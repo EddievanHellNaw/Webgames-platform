@@ -46,16 +46,22 @@
 
       hx-get="{% url 'choose_adventure:student_story_station_panel' session.join_code %}"
 
-      hx-trigger="load, every 2s [!document.querySelector('.cya-learning-textarea:focus')]"
+      hx-trigger="load, retry, every 2s [!document.querySelector('.cya-learning-textarea:focus')]"
+      hx-request='{"timeout":10000}'
 
       hx-swap="innerHTML"
     >
 
-      <div class="cya-system-message">
+      <div class="cya-system-message" id="cya-station-initial-loading">
         Loading current station...
       </div>
 
     </section>
+
+    <div id="cya-station-load-error" class="cya-system-message" role="status" hidden>
+      The station could not load or refresh. Any work already on this screen is still here.
+      <button type="button" class="cya-save-response" id="cya-station-retry">Retry loading</button>
+    </div>
 
 
     <section
@@ -490,6 +496,22 @@ function hydrateCyaDrawers() {
       journalSource.innerHTML;
   }
 }
+
+const stationPanel = document.getElementById("story-station-panel");
+const stationError = document.getElementById("cya-station-load-error");
+document.getElementById("cya-station-retry")?.addEventListener("click", function () {
+  htmx.trigger(stationPanel, "retry");
+});
+document.body.addEventListener("htmx:afterSwap", function (event) {
+  if (event.detail.target === stationPanel) stationError.hidden = true;
+});
+["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(type => {
+  document.body.addEventListener(type, function (event) {
+    if (event.detail.elt !== stationPanel && event.target !== stationPanel) return;
+    stationPanel.querySelector("#cya-station-initial-loading")?.setAttribute("hidden", "");
+    stationError.hidden = false;
+  });
+});
 
 </script>
 </script>

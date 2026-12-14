@@ -2,11 +2,16 @@
   {% if run.current_room %}
     {% with room_image=run.current_room.display_image %}
       <article
-        class="fr-room-stage-card fr-room-type-{{ run.current_room.room_type|lower }}"
+        class="fr-room-stage-card fr-room-type-{{ run.current_room.room_type|lower }}{% if room_image %} has-room-art{% endif %}"
         {% if room_image %}
           style="--room-bg: url('{{ room_image.url }}');"
         {% endif %}
       >
+        {% if room_image %}
+          <div class="fr-room-stage-art" aria-hidden="true">
+            <img src="{{ room_image.url }}" alt="">
+          </div>
+        {% endif %}
         <div class="fr-room-stage-overlay" aria-hidden="true"></div>
 
         <header class="fr-room-stage-top">
@@ -63,7 +68,7 @@
         {% if run.current_room.is_cleared %}
           <div class="fr-room-stage-cleared">
             <span class="fr-status-cleared">Cleared</span>
-            <p>Open the map to move to a connected room.</p>
+             <p>When your party is ready, the leader can continue to the next room.</p>
           </div>
 
         {% elif run.status == "ACTIVE" %}
@@ -84,7 +89,8 @@
                         <span class="fr-room-action-label">Skills</span>
                       </summary>
 
-                      <div class="fr-corner-popover-panel fr-room-skill-popover-panel">
+                      <div class="fr-corner-popover-panel fr-room-skill-popover-panel" popover="auto" role="dialog" aria-label="Room skills">
+                        <button type="button" class="fr-room-skill-close" aria-label="Close room skills">×</button>
                         <div class="fr-popover-heading">
                           <span class="fr-kicker">Room Skills</span>
                           <strong>Choose a skill</strong>
@@ -152,7 +158,8 @@
                     data-production-source="room-{{ run.current_room.id }}"
                     rows="2"
                     hx-preserve="true"
-                    placeholder="{% if character.english_level == 'LEVEL_1' %}Use can / can't.{% elif character.english_level == 'LEVEL_2' %}Use simple past.{% elif character.english_level == 'LEVEL_3' %}Use a modal verb.{% elif character.english_level == 'LEVEL_4' %}Use a gerund or infinitive.{% elif character.english_level == 'LEVEL_5' %}Use present perfect or a strategy connector.{% else %}Write your action here.{% endif %}"
+                    aria-label="{{ room_production_prompt }}"
+                    placeholder="Describe your action..."
                     required
                   ></textarea>
                 </div>

@@ -49,14 +49,19 @@ Adventure Log · {{ adventure_run.story.title }}
 
     hx-get="{% url 'choose_adventure:teacher_adventure_monitor_panel' session.join_code %}"
 
-    hx-trigger="load, every 2s"
+    hx-trigger="load, retry, every 2s"
+    hx-request='{"timeout":10000}'
 
     hx-swap="innerHTML"
   >
-    <div class="cya-monitor-loading">
+    <div class="cya-monitor-loading" id="cya-monitor-initial-loading">
       Loading adventure status...
     </div>
   </section>
+  <div id="cya-monitor-load-error" class="cya-monitor-loading" role="status" hidden>
+    Adventure status could not load or refresh. Any last update remains on screen.
+    <button type="button" class="app-btn" id="cya-monitor-retry">Retry loading</button>
+  </div>
 
 </section>
 
@@ -68,6 +73,9 @@ Adventure Log · {{ adventure_run.story.title }}
   margin: 0 auto;
   padding-bottom: 3rem;
 }
+
+#cya-monitor-load-error[hidden] { display: none; }
+#cya-monitor-retry { min-height: 44px; margin-left: .75rem; }
 
 .cya-monitor-header {
   display: flex;
@@ -173,6 +181,8 @@ document.body.addEventListener(
       return;
     }
 
+    document.getElementById("cya-monitor-load-error").hidden = true;
+
 
     document
       .querySelectorAll(
@@ -191,6 +201,19 @@ document.body.addEventListener(
 
   }
 );
+
+const monitorPanel = document.getElementById("teacher-adventure-monitor-panel");
+const monitorError = document.getElementById("cya-monitor-load-error");
+document.getElementById("cya-monitor-retry")?.addEventListener("click", function () {
+  htmx.trigger(monitorPanel, "retry");
+});
+["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(type => {
+  document.body.addEventListener(type, function (event) {
+    if (event.detail.elt !== monitorPanel && event.target !== monitorPanel) return;
+    monitorPanel.querySelector("#cya-monitor-initial-loading")?.setAttribute("hidden", "");
+    monitorError.hidden = false;
+  });
+});
 
 </script>
 

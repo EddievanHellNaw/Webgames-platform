@@ -43,6 +43,113 @@
     padding: 1rem;
   }
 
+  .fr-route-progress {
+    --route-node-size: 2rem;
+    --route-node-radius: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: .25rem 0 .75rem;
+    padding: .65rem .85rem;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--fr-border-soft);
+    background: rgba(8, 12, 22, .68);
+  }
+
+  .fr-route-rail {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    padding: .1rem 0;
+    list-style: none;
+  }
+
+  .fr-route-step {
+    --route-color: var(--fr-purple);
+    position: relative;
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .fr-route-step::after {
+    content: "";
+    position: absolute;
+    left: calc(50% + var(--route-node-radius));
+    top: 50%;
+    width: calc(100% - var(--route-node-size));
+    height: 1px;
+    background: var(--fr-border-soft);
+  }
+
+  .fr-route-step:last-child::after { display: none; }
+  .fr-route-type-trap { --route-color: #e6a25e; }
+  .fr-route-type-combat { --route-color: #ef7979; }
+  .fr-route-type-treasure { --route-color: #f6d365; }
+  .fr-route-type-special { --route-color: #ba9dff; }
+  .fr-route-type-boss { --route-color: #ff827b; }
+
+  .fr-route-node {
+    display: grid;
+    place-items: center;
+    flex: 0 0 var(--route-node-size);
+    width: var(--route-node-size);
+    height: var(--route-node-size);
+    border: 1px solid var(--fr-border-soft);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .035);
+    color: var(--fr-muted);
+    font-size: .72rem;
+    font-weight: 800;
+  }
+
+  .fr-route-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .fr-route-step.is-upcoming { opacity: .55; }
+  .fr-route-step.is-complete .fr-route-node {
+    border-color: var(--fr-success);
+    color: var(--fr-success);
+  }
+  .fr-route-step.is-current .fr-route-node {
+    border: 2px solid var(--route-color);
+    background: var(--route-color);
+    color: #111523;
+  }
+  .fr-route-continue { flex: 0 1 auto; min-width: 0; }
+  .fr-route-continue .fr-btn { max-width: 100%; white-space: normal; }
+  .fr-route-waiting { flex: 0 1 auto; min-width: 0; color: var(--fr-muted); font-size: .78rem; }
+
+  @media (max-width: 680px) {
+    .fr-route-progress {
+      --route-node-size: clamp(1.1rem, 6vw, 2rem);
+      --route-node-radius: clamp(.55rem, 3vw, 1rem);
+      align-items: stretch;
+      flex-direction: column;
+      gap: .55rem;
+      padding-inline: .35rem;
+    }
+    .fr-route-node { font-size: clamp(.6rem, 2.5vw, .72rem); }
+    .fr-route-continue { align-self: flex-end; }
+    .fr-route-waiting { text-align: center; }
+  }
+
   .fr-party-hud {
     border: 1px solid var(--fr-border-soft);
     border-radius: 20px;
@@ -5417,6 +5524,48 @@
   }
 }
 
+/* Native popover top layer escapes the room card's mobile clipping and stacking context. */
+.fr-room-skill-popover-panel[popover]:not(:popover-open) { display: none !important; }
+.fr-room-skill-popover .fr-room-skill-popover-panel:popover-open {
+  position: fixed !important;
+  inset: auto !important;
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: min(520px, calc(100vw - 2rem)) !important;
+  max-height: min(70dvh, 560px) !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
+  display: grid !important;
+  overflow-y: auto !important;
+  z-index: 10050 !important;
+}
+.fr-room-skill-popover-panel::backdrop { background: rgba(2, 4, 11, .76); }
+.fr-room-skill-close,
+.fr-boss-skill-close {
+  position: absolute;
+  top: .65rem;
+  right: .65rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid rgba(240, 209, 145, .45);
+  border-radius: 50%;
+  color: #fff4d6;
+  background: rgba(0, 0, 0, .45);
+  cursor: pointer;
+}
+.fr-room-skill-popover-panel .fr-popover-heading { padding-right: 2rem; }
+@media (max-width: 720px) {
+  .fr-room-skill-popover .fr-room-skill-popover-panel:popover-open {
+    width: calc(100vw - 1.5rem) !important;
+    max-height: calc(100dvh - 1.5rem) !important;
+  }
+}
+
 /* ============================================================
    FIX: Dungeon Header Map Popover
    Makes map open as a floating panel instead of being clipped
@@ -5645,7 +5794,6 @@
 
 .fr-boss-phase-rage .fr-boss-cinematic-card::after {
   background:
-    radial-gradient(circle at center, rgba(255, 70, 30, 0.18), transparent 34rem),
     linear-gradient(90deg, rgba(3, 8, 15, 0.92), rgba(3, 8, 15, 0.22) 42%, rgba(3, 8, 15, 0.88)),
     linear-gradient(180deg, rgba(3, 8, 15, 0.08), rgba(3, 8, 15, 0.94));
 }
@@ -6103,7 +6251,7 @@
   z-index: 3 !important;
   background:
     linear-gradient(90deg, rgba(3, 8, 15, 0.48), rgba(3, 8, 15, 0.06) 42%, rgba(3, 8, 15, 0.45)),
-    linear-gradient(180deg, rgba(3, 8, 15, 0.12), rgba(3, 8, 15, 0.58)) !important;
+    linear-gradient(180deg, rgba(3, 8, 15, 0.12), rgba(3, 8, 15, 0.58));
 }
 
 /* Keep the artwork visible behind the nameplate */
@@ -6169,7 +6317,7 @@
       rgba(3, 8, 15, 0.08),
       rgba(3, 8, 15, 0.2) 48%,
       rgba(3, 8, 15, 0.58)
-    ) !important;
+    );
 }
 
 /* Mobile tuning */
@@ -6213,7 +6361,7 @@
       rgba(3, 8, 15, 0.04),
       rgba(3, 8, 15, 0.08) 45%,
       rgba(3, 8, 15, 0.42)
-    ) !important;
+    );
 }
 
 /* Keep the action panel closer after reducing the boss card */
@@ -6243,7 +6391,7 @@
       rgba(3, 8, 15, 0.04),
       rgba(3, 8, 15, 0.08) 55%,
       rgba(3, 8, 15, 0.28)
-    ) !important;
+    );
 }
 
 /* ============================================================
@@ -6311,7 +6459,7 @@
       rgba(3, 8, 15, 0.05),
       rgba(3, 8, 15, 0.10) 56%,
       rgba(3, 8, 15, 0.30)
-    ) !important;
+    );
 }
 
 /* Full boss UI overlay layer */
@@ -6688,11 +6836,11 @@
 }
 
 .fr-boss-skill-popover-panel {
-  position: absolute !important;
-  top: calc(100% + 0.85rem) !important;
+  position: fixed !important;
+  top: auto !important;
   left: 50% !important;
   right: auto !important;
-  bottom: auto !important;
+  bottom: clamp(1rem, 6vh, 4rem) !important;
   transform: translateX(-50%) !important;
 
   width: min(88vw, 380px);
@@ -7662,7 +7810,13 @@
 }
 
 .fr-roll-sequence-card.is-rolling .fr-roll-sequence-die {
-  animation: fr-roll-dice-shake 90ms linear infinite;
+  animation: fr-roll-dice-shake 180ms ease-in-out infinite;
+}
+
+@keyframes fr-roll-dice-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-2px, 1px) rotate(-2deg); }
+  75% { transform: translate(2px, -1px) rotate(2deg); }
 }
 
 .fr-roll-sequence-card.is-success .fr-roll-sequence-die {
@@ -7786,7 +7940,7 @@
   filter: brightness(0.7) saturate(1.1);
   transform: scale(1.04);
   transition:
-    transform 5.2s cubic-bezier(.2,.7,.2,1),
+    transform 7s cubic-bezier(.2,.7,.2,1),
     filter 1.2s ease;
 }
 
@@ -7939,6 +8093,14 @@
 .fr-ending-close {
   align-self: flex-start;
   min-width: 180px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.fr-force-motion) .fr-ending-overlay,
+  html:not(.fr-force-motion) .fr-ending-art img,
+  html:not(.fr-force-motion) .fr-ending-finalwash,
+  html:not(.fr-force-motion) .fr-ending-final-word { transition: none; }
+  html:not(.fr-force-motion) .fr-ending-overlay.is-visible .fr-ending-art img { transform: none; }
 }
 
 @media (max-width: 768px) {
@@ -8498,8 +8660,11 @@
   position: relative !important;
 }
 
-.fr-room-action-console .fr-room-skill-popover-panel {
-  bottom: calc(100% + 1rem) !important;
+@media (min-width: 721px) {
+  /* A backdrop filter would make the fixed picker relative to this console. */
+  .fr-room-action-console:has(.fr-room-skill-popover[open]) {
+    backdrop-filter: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -8651,6 +8816,12 @@
     0 18px 46px rgba(0, 0, 0, 0.36),
     inset 0 0 18px rgba(255, 255, 255, 0.035);
   backdrop-filter: blur(8px);
+}
+
+@media (min-width: 1121px) {
+  .fr-boss-command-console:has(.fr-boss-skill-popover[open]) {
+    backdrop-filter: none;
+  }
 }
 
 .fr-boss-command-textarea {
@@ -9009,6 +9180,618 @@
   .fr-boss-board-panel {
     border-radius: 18px !important;
   }
+}
+
+/* Room outcome scenes use the artwork already supplied by the attempt payload. */
+.fr-roll-card:has(.fr-room-action-stage:not([hidden])) {
+  width: min(570px, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+.fr-roll-card:has(.fr-room-action-stage:not([hidden])) .fr-roll-card-header,
+.fr-roll-card:has(.fr-room-action-stage:not([hidden])) .fr-roll-summary {
+  display: none;
+}
+
+.fr-room-action-stage[hidden],
+.fr-room-action-item[hidden],
+.fr-room-action-art img[hidden],
+.fr-room-action-art span[hidden],
+.fr-room-action-item-art img[hidden],
+.fr-room-action-item-art span[hidden] {
+  display: none !important;
+}
+
+.fr-room-action-stage {
+  --action-gold: #f6d365;
+  --action-red: #ff707d;
+  --fr-action-duration: 2.4s;
+  margin: 1rem 0;
+  padding: .55rem;
+  border: 1px solid rgba(246, 211, 101, .28);
+  border-radius: 20px;
+  background: radial-gradient(circle at center, rgba(246, 211, 101, .1), transparent 70%), rgba(8, 11, 20, .72);
+}
+
+.fr-room-action-stage.is-failure {
+  border-color: rgba(255, 112, 125, .38);
+  background: radial-gradient(circle at center, rgba(255, 112, 125, .1), transparent 70%), rgba(8, 11, 20, .72);
+}
+.fr-room-use-scene[hidden] { display: none; }
+.fr-room-action-stage:is(.is-skill-use, .is-item-use) .fr-room-action-scene { display: none; }
+.fr-room-action-stage:is(.is-skill-use, .is-item-use) {
+  position: relative;
+  border-color: rgba(179, 134, 255, .5);
+  background: radial-gradient(circle at 50% 35%, rgba(140, 88, 235, .2), transparent 70%), #0c0d1b;
+}
+.fr-room-action-stage.is-item-use {
+  border-color: rgba(246, 211, 101, .5);
+  background: radial-gradient(circle at 50% 35%, rgba(246, 211, 101, .16), transparent 70%), #0c0d1b;
+}
+.fr-room-use-scene {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(180px, 35vw, 240px);
+  overflow: hidden;
+  border-radius: 15px;
+}
+.fr-room-use-aura {
+  position: absolute;
+  width: min(70%, 270px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(246, 211, 101, .6), rgba(150, 84, 245, .45) 40%, transparent 72%);
+  filter: blur(12px);
+  opacity: .4;
+}
+.fr-room-action-stage.is-playing .fr-room-use-aura { animation: fr-room-skill-aura 2.6s ease-in-out both; }
+.fr-room-action-stage.is-item-use .fr-room-use-aura {
+  background: radial-gradient(circle, rgba(255, 235, 155, .75), rgba(246, 172, 73, .35) 42%, transparent 72%);
+}
+.fr-room-use-portrait {
+  position: relative;
+  z-index: 1;
+  width: clamp(138px, 35vw, 185px);
+  padding: 5px 5px 0;
+  border: 2px solid #c7a8ff;
+  border-radius: 16px;
+  background: #1b1730;
+  box-shadow: 0 0 18px rgba(186, 123, 255, .75), 0 0 38px rgba(246, 211, 101, .45);
+  text-align: center;
+}
+.fr-room-action-stage.is-item-use .fr-room-use-portrait {
+  border-color: #f6d365;
+  box-shadow: 0 0 25px rgba(246, 211, 101, .65);
+}
+.fr-room-use-art { height: clamp(115px, 27vw, 155px); }
+.fr-room-use-art img, .fr-room-use-art span {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.fr-room-use-art img[hidden], .fr-room-use-art span[hidden] { display: none; }
+.fr-room-use-art span { display: grid; place-items: center; font-size: 3.5rem; }
+.fr-room-use-portrait strong { display: block; padding: .3rem; font-size: .8rem; }
+.fr-room-action-stage.is-skill-use.is-playing .fr-room-use-portrait {
+  animation: fr-room-skill-portrait 2.4s ease-out both;
+}
+.fr-room-action-stage.is-item-use.is-playing .fr-room-use-portrait {
+  animation: fr-room-item-vanish 1.4s ease-in both;
+}
+.fr-room-action-stage.is-item-use .fr-room-action-legend {
+  position: absolute;
+  z-index: 2;
+  top: clamp(90px, 17.5vw, 120px);
+  left: .5rem;
+  right: .5rem;
+  text-align: center;
+  font-size: clamp(1.3rem, 5vw, 1.8rem);
+}
+.fr-room-action-stage.is-item-use.is-playing .fr-room-action-legend {
+  animation: fr-room-item-legend .55s 1.35s both;
+}
+.fr-room-action-stage.is-skill-use .fr-room-action-legend { color: #e1c7ff; }
+.fr-room-action-stage.is-item-use .fr-room-action-legend { color: #f6d365; }
+.fr-room-use-effect-name[hidden] { display: none; }
+.fr-room-use-effect-name {
+  display: block;
+  margin: .2rem .25rem 0;
+  color: #f7e9ff;
+  text-align: center;
+  font-size: 1rem;
+  opacity: 0;
+}
+.fr-room-action-stage.is-playing .fr-room-use-effect-name {
+  animation: fr-action-legend .4s 2.1s both;
+}
+@keyframes fr-room-skill-aura {
+  0% { opacity: 0; transform: scale(.6) rotate(-12deg); }
+  45% { opacity: .85; transform: scale(1.15) rotate(8deg); }
+  100% { opacity: .55; transform: scale(1) rotate(0); }
+}
+@keyframes fr-room-skill-portrait {
+  0% { opacity: 0; transform: translateY(24px) scale(.72); }
+  45% { opacity: 1; transform: translateY(0) scale(1.08); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes fr-room-item-vanish {
+  0%, 42% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  72% { opacity: 1; transform: scale(1.2); filter: brightness(2); }
+  100% { opacity: 0; transform: scale(.15) rotate(20deg); filter: brightness(3); }
+}
+@keyframes fr-room-item-legend {
+  from { opacity: 0; transform: scale(.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.fr-room-action-scene {
+  position: relative;
+  height: clamp(180px, 35vw, 240px);
+  overflow: hidden;
+  border-radius: 15px;
+}
+.fr-room-action-stage.is-failure.is-playing .fr-room-action-scene::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(255, 66, 84, .55);
+  animation: fr-action-red-flash .55s 1s both;
+}
+
+.fr-room-action-actor {
+  position: absolute;
+  top: 9%;
+  width: 40%;
+  height: 78%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: .3rem;
+  padding: .35rem;
+  border: 2px solid rgba(246, 211, 101, .7);
+  border-radius: 15px;
+  background: #181727;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, .35);
+}
+
+.fr-room-action-hero { left: 4%; z-index: 2; }
+.fr-room-action-room { right: 4%; z-index: 1; }
+.fr-room-action-stage.is-combat.is-success .fr-room-action-room { z-index: 3; }
+.fr-room-action-stage.is-failure .fr-room-action-room { border-color: rgba(255, 112, 125, .8); }
+.fr-room-action-stage.is-playing.is-success:not(.is-treasure) .fr-room-action-hero::after,
+.fr-room-action-stage.is-playing.is-failure .fr-room-action-room::after,
+.fr-room-action-stage.is-playing.is-success.is-treasure .fr-room-action-item::after {
+  content: "SUCCESS";
+  position: absolute;
+  z-index: 6;
+  top: .6rem;
+  left: 50%;
+  translate: -50% 0;
+  padding: .2rem .45rem;
+  border-radius: 5px;
+  background: #f6d365;
+  color: #17121f;
+  font-size: clamp(.68rem, 2.2vw, .85rem);
+  font-weight: 900;
+  letter-spacing: .08em;
+  opacity: 0;
+  animation: fr-action-badge .6s 2s both;
+}
+.fr-room-action-stage.is-playing.is-failure .fr-room-action-room::after {
+  content: "FAILURE";
+  background: #ff707d;
+}
+.fr-room-action-actor strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(.7rem, 2.5vw, .85rem);
+}
+
+.fr-room-action-art,
+.fr-room-action-item-art {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #302546, #0b1726);
+}
+
+.fr-room-action-art img,
+.fr-room-action-item-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fr-room-action-art span,
+.fr-room-action-item-art span {
+  font-size: clamp(2rem, 8vw, 4rem);
+  color: var(--action-gold);
+}
+
+.fr-room-action-impact {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  width: clamp(2.5rem, 10vw, 4rem);
+  height: clamp(2.5rem, 10vw, 4rem);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle, #fff9d6 0 12%, rgba(246, 211, 101, .9) 25%, rgba(246, 211, 101, .25) 55%, transparent 75%);
+  box-shadow: 0 0 22px rgba(246, 211, 101, .6);
+}
+
+.fr-room-action-shards { position: absolute; z-index: 6; inset: .35rem; pointer-events: none; }
+.fr-room-action-shards i {
+  position: absolute;
+  inset: 0 0 1.5rem;
+  overflow: hidden;
+  opacity: 0;
+  background: linear-gradient(145deg, #d8af58, #453456);
+}
+.fr-room-action-shards i:nth-child(1) { clip-path: polygon(0 0, 60% 0, 35% 55%, 0 80%); }
+.fr-room-action-shards i:nth-child(2) { clip-path: polygon(60% 0, 100% 0, 100% 65%, 35% 55%); }
+.fr-room-action-shards i:nth-child(3) { clip-path: polygon(0 80%, 35% 55%, 100% 65%, 100% 100%, 0 100%); }
+.fr-room-action-shards img { width: 100%; height: 100%; object-fit: cover; }
+
+.fr-room-action-item {
+  position: absolute;
+  z-index: 5;
+  top: 15%;
+  left: 31%;
+  width: 38%;
+  height: 65%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: .35rem;
+  padding: .4rem;
+  border: 2px solid var(--action-gold);
+  border-radius: 16px;
+  background: #211b2b;
+  box-shadow: 0 0 28px rgba(246, 211, 101, .55);
+  opacity: 0;
+}
+.fr-room-action-item strong { font-size: clamp(.7rem, 2.6vw, .9rem); }
+.fr-room-action-stage.is-mimic .fr-room-action-item::before {
+  content: "The party got a:";
+  position: absolute;
+  left: -35%;
+  bottom: -1.65rem;
+  width: 170%;
+  color: var(--action-gold);
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.fr-room-action-legend {
+  display: block;
+  min-height: 1.5rem;
+  color: var(--action-gold);
+  font-size: clamp(1rem, 4vw, 1.35rem);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  opacity: 0;
+}
+.fr-room-action-stage.is-failure .fr-room-action-legend { color: var(--action-red); }
+.fr-room-action-consequence[hidden] { display: none; }
+.fr-room-action-consequence {
+  margin: .45rem .25rem 0;
+  color: #f5e8eb;
+  font-size: .9rem;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0;
+}
+.fr-room-action-stage.is-playing .fr-room-action-consequence {
+  animation: fr-action-legend .4s 2.25s both;
+}
+.fr-room-resource-feedback[hidden] { display: none; }
+.fr-room-resource-feedback {
+  display: grid;
+  gap: .55rem;
+  margin: .7rem .2rem .15rem;
+}
+.fr-room-action-stage.is-playing .fr-room-resource-feedback {
+  animation: fr-action-legend .35s 2.3s both;
+}
+.fr-room-resource {
+  --fr-resource-color: #ff707d;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .35rem .65rem;
+  align-items: center;
+  color: #f8eeeb;
+  font-size: .8rem;
+  font-weight: 800;
+}
+.fr-room-resource.is-ap { --fr-resource-color: #7cbcff; }
+.fr-room-resource.is-gain { --fr-resource-color: #83e7a9; }
+.fr-room-resource-values { justify-self: end; font-variant-numeric: tabular-nums; }
+.fr-room-resource-track {
+  grid-column: 1 / -1;
+  height: .75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .13);
+}
+.fr-room-resource-fill {
+  display: block;
+  width: var(--fr-resource-before);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fr-resource-color);
+  transition: width .85s ease 2.45s;
+}
+.fr-room-action-stage.is-playing .fr-room-resource-fill {
+  width: var(--fr-resource-after);
+}
+.fr-room-action-stage.is-playing .fr-room-action-legend { animation: fr-action-legend .7s 2s both; }
+.fr-room-action-stage.is-playing .fr-room-action-impact { animation: fr-action-impact .65s .95s both; }
+.fr-room-action-stage.is-failure.is-playing .fr-room-action-impact {
+  background: radial-gradient(circle, #fff0ee 0 10%, rgba(255, 112, 125, .95) 28%, rgba(255, 70, 84, .25) 58%, transparent 75%);
+  box-shadow: 0 0 24px rgba(255, 112, 125, .65);
+}
+
+.fr-room-action-stage.is-combat.is-playing .fr-room-action-hero { animation: fr-action-hero-charge var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-combat.is-success:not(.is-mimic-reveal).is-playing .fr-room-action-hero,
+.fr-room-action-stage.is-trap.is-success.is-playing .fr-room-action-hero {
+  animation: fr-action-hero-victory var(--fr-action-duration) ease-in-out both;
+}
+.fr-room-action-stage.is-combat.is-playing .fr-room-action-room { animation: fr-action-room-charge var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-combat.is-success:not(.is-mimic-reveal).is-playing .fr-room-action-room { animation: fr-action-room-shatter var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-combat.is-success:not(.is-mimic-reveal).is-playing .fr-room-action-room .fr-room-action-art,
+.fr-room-action-stage.is-combat.is-success:not(.is-mimic-reveal).is-playing .fr-room-action-room > strong { animation: fr-action-break 1.35s .95s both; }
+.fr-room-action-stage.is-combat.is-success:not(.is-mimic-reveal).is-playing .fr-room-action-shards i { animation: fr-action-shard 1.25s 1s both; }
+.fr-room-action-stage.is-combat.is-success.is-playing .fr-room-action-shards i:nth-child(2) { --shard-x: 65px; --shard-y: -45px; }
+.fr-room-action-stage.is-combat.is-success.is-playing .fr-room-action-shards i:nth-child(1) { --shard-x: -70px; --shard-y: -40px; }
+.fr-room-action-stage.is-combat.is-success.is-playing .fr-room-action-shards i:nth-child(3) { --shard-x: 25px; --shard-y: 80px; }
+.fr-room-action-stage.is-combat.is-failure.is-playing .fr-room-action-hero { animation: fr-action-hero-repel var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-combat.is-failure.is-playing .fr-room-action-room { animation: fr-action-room-repel var(--fr-action-duration) ease-in-out both; }
+
+.fr-room-action-stage.is-trap.is-playing .fr-room-action-hero { animation: fr-action-hero-charge var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-trap.is-playing .fr-room-action-room { animation: fr-action-room-charge var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-trap.is-success.is-playing .fr-room-action-room { animation: fr-action-trap-pushed var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-trap.is-failure.is-playing .fr-room-action-hero { animation: fr-action-hero-replaced var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-trap.is-failure.is-playing .fr-room-action-room { animation: fr-action-room-repel var(--fr-action-duration) ease-in-out both; }
+
+.fr-room-action-stage.is-treasure .fr-room-action-hero { display: none; }
+.fr-room-action-stage.is-treasure .fr-room-action-room { right: 30%; }
+.fr-room-action-stage.is-treasure.is-success.is-playing .fr-room-action-room { animation: fr-action-chest-open var(--fr-action-duration) ease-in-out both; }
+.fr-room-action-stage.is-treasure.is-failure.is-playing .fr-room-action-room { animation: fr-action-chest-shake 1.9s .35s ease-in-out both; }
+.fr-room-action-stage.is-treasure.is-playing .fr-room-action-impact { display: none; }
+.fr-room-action-stage.is-treasure.is-success.is-playing .fr-room-action-item { animation: fr-action-item-rise 1.5s 1s ease-out both; }
+.fr-room-action-stage.is-mimic.has-item.is-playing .fr-room-action-item { animation: fr-action-item-rise 1.5s 2.4s ease-out both; }
+
+@keyframes fr-action-hero-charge { 0% { left: 4%; } 45%, 100% { left: 10%; } }
+@keyframes fr-action-hero-victory { 0% { left: 4%; } 45%, 65% { left: 10%; } 100% { left: 30%; } }
+@keyframes fr-action-room-charge { 0% { right: 4%; } 45%, 100% { right: 10%; } }
+@keyframes fr-action-room-shatter { 0% { right: 4%; } 45% { right: 10%; border-color: rgba(246, 211, 101, .7); background: #181727; } 65%, 100% { right: 10%; border-color: transparent; background: transparent; box-shadow: none; } }
+@keyframes fr-action-hero-repel { 0% { left: 4%; } 42% { left: 10%; } 54% { left: 10%; filter: brightness(1.45); } 100% { left: -45%; filter: brightness(.65); } }
+@keyframes fr-action-room-repel { 0% { right: 4%; } 42% { right: 10%; } 55% { right: 9%; filter: brightness(1.5); } 100% { right: 30%; filter: brightness(1); } }
+@keyframes fr-action-trap-pushed { 0% { right: 4%; top: 9%; } 42% { right: 10%; top: 9%; } 100% { right: 10%; top: 110%; } }
+@keyframes fr-action-hero-replaced { 0% { left: 4%; top: 9%; } 42% { left: 10%; top: 9%; } 100% { left: 10%; top: -100%; } }
+@keyframes fr-action-break { 0%, 35% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes fr-action-shard { 0%, 8% { opacity: 0; transform: translate(0, 0) rotate(0); } 16% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--shard-x), var(--shard-y)) rotate(25deg); } }
+@keyframes fr-action-impact { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(.2); } 25% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); } 75% { opacity: .65; transform: translate(-50%, -50%) scale(3.5); } }
+@keyframes fr-action-red-flash { 0%, 100% { opacity: 0; } 40% { opacity: 1; } }
+@keyframes fr-action-chest-open { 0%, 40% { transform: scale(1); opacity: 1; } 60% { transform: scale(1.12); filter: brightness(1.7); } 100% { transform: scale(.6); opacity: 0; } }
+@keyframes fr-action-chest-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-12px) rotate(-4deg); } 40%, 80% { transform: translateX(12px) rotate(4deg); } }
+@keyframes fr-action-item-rise { 0% { opacity: 0; transform: translateY(65px) scale(.55); } 55% { opacity: 1; transform: translateY(-10px) scale(1.1); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes fr-action-legend { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fr-action-badge { from { opacity: 0; scale: .7; } to { opacity: 1; scale: 1; } }
+
+.fr-roll-card #close-roll-result:disabled { opacity: .55; cursor: wait; }
+@media (prefers-reduced-motion: reduce) {
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-actor,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-use-aura,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-use-portrait,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-actor .fr-room-action-art,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-actor > strong,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-impact,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-shards i,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-item,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-legend,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-use-effect-name,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-consequence,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-resource-feedback,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-actor::after,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-item::after { animation: none !important; }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-failure.is-playing .fr-room-action-scene::after { display: none; }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-success.is-combat:not(.is-mimic-reveal) .fr-room-action-room,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-success.is-trap .fr-room-action-room,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-failure.is-trap .fr-room-action-hero,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-success.is-treasure .fr-room-action-room { display: none; }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-failure.is-combat .fr-room-action-hero { display: none; }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-failure.is-combat .fr-room-action-room,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-failure.is-trap .fr-room-action-room { right: 30%; }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-success.is-combat:not(.is-mimic-reveal) .fr-room-action-hero,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-success.is-trap .fr-room-action-hero { left: 30%; }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-success.has-item .fr-room-action-item,
+  html:not(.fr-force-motion) .fr-room-action-stage .fr-room-action-legend,
+  html:not(.fr-force-motion) .fr-room-action-stage .fr-room-use-effect-name,
+  html:not(.fr-force-motion) .fr-room-action-stage .fr-room-action-consequence,
+  html:not(.fr-force-motion) .fr-room-action-stage .fr-room-resource-feedback,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-actor::after,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-item::after { opacity: 1; }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-actor::after,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-item::after {
+    position: absolute;
+    z-index: 6;
+  }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-impact,
+  html:not(.fr-force-motion) .fr-room-action-stage.is-playing .fr-room-action-shards i { opacity: 0; }
+  html:not(.fr-force-motion) .fr-room-action-stage.is-item-use .fr-room-use-portrait { display: none; }
+  html:not(.fr-force-motion) .fr-roll-sequence-card.is-rolling .fr-roll-sequence-die { animation: none; }
+  html:not(.fr-force-motion) .fr-room-resource-fill { transition: none; }
+}
+
+/* CSS-only action effects, triggered by the existing event payloads. */
+.fr-roll-card.is-player-action {
+  --fr-action-light: rgba(255, 210, 118, .45);
+  --fr-player-action-duration: 1.5s;
+}
+
+.fr-roll-card.is-player-skill {
+  --fr-action-light: rgba(167, 126, 255, .55);
+  --fr-player-action-duration: 1.8s;
+}
+
+.fr-roll-card.is-player-action::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 34%, var(--fr-action-light) 49%, transparent 61%);
+  animation: fr-player-action-sweep var(--fr-player-action-duration) ease-out both;
+}
+
+.fr-party-event-card.is-skill .fr-party-event-skill-banner {
+  animation: fr-player-skill-flare 1.8s ease-out both;
+}
+
+.fr-party-event-card.is-player-hit {
+  position: relative;
+}
+
+.fr-party-event-card.is-player-hit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(255, 210, 118, .7);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: fr-player-hit-ring 800ms ease-out both;
+}
+
+.fr-boss-turn-moment-card {
+  position: relative;
+}
+
+.fr-boss-turn-moment.is-showing .fr-boss-turn-moment-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(255, 111, 111, .75);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: fr-boss-strike-ring 2s ease-out both;
+}
+
+.fr-boss-cinematic-card.is-boss-striking .fr-boss-cinematic-art img,
+.fr-boss-cinematic-card.is-boss-striking .fr-boss-cinematic-art span {
+  animation: fr-boss-strike-lunge 2s ease-in-out both;
+}
+
+.fr-boss-cinematic-card.is-boss-hurt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  border-radius: inherit;
+  background: rgba(255, 42, 60, .48);
+  animation: fr-boss-hurt-flash .75s ease-out both;
+}
+.fr-boss-cinematic-card.is-boss-hurt .fr-boss-cinematic-art img,
+.fr-boss-cinematic-card.is-boss-hurt .fr-boss-cinematic-art span {
+  animation: fr-boss-hurt-shake .75s ease-in-out both;
+}
+.fr-boss-event-hp {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.fr-boss-hit-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(115px, 26vw, 170px);
+  object-fit: contain;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .25);
+  font-size: 4rem;
+}
+.fr-boss-event-hp.is-boss-hurt .fr-boss-hit-art {
+  animation: fr-boss-hurt-shake .75s ease-in-out both;
+}
+.fr-boss-event-hp.is-boss-hurt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: rgba(255, 42, 60, .4);
+  animation: fr-boss-hurt-flash .75s ease-out both;
+}
+
+@keyframes fr-boss-hurt-flash {
+  0%, 100% { opacity: 0; }
+  24% { opacity: .72; }
+  55% { opacity: .3; }
+}
+@keyframes fr-boss-hurt-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-2.5%); }
+  38% { transform: translateX(2.5%); }
+  60% { transform: translateX(-1.5%); }
+  80% { transform: translateX(1%); }
+}
+
+@keyframes fr-player-action-sweep {
+  0% { opacity: 0; transform: translateX(-100%); }
+  36% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(100%); }
+}
+
+@keyframes fr-player-skill-flare {
+  0% { filter: brightness(1); transform: scale(.96); }
+  45% { filter: brightness(1.65); transform: scale(1.025); }
+  100% { filter: brightness(1); transform: scale(1); }
+}
+
+@keyframes fr-boss-strike-ring {
+  0% { opacity: 0; transform: scale(.92); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+
+@keyframes fr-player-hit-ring {
+  0% { opacity: 0; transform: scale(.94); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.06); }
+}
+
+@keyframes fr-boss-strike-lunge {
+  0%, 100% { translate: 0 0; scale: 1; }
+  18% { translate: 2% 0; scale: .98; }
+  42% { translate: -6% 0; scale: 1.08; }
+  58% { translate: -3% 0; scale: 1.04; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.fr-force-motion) .fr-roll-card.is-player-action::after,
+  html:not(.fr-force-motion) .fr-party-event-card.is-skill .fr-party-event-skill-banner,
+  html:not(.fr-force-motion) .fr-party-event-card.is-player-hit::after,
+  html:not(.fr-force-motion) .fr-boss-turn-moment.is-showing .fr-boss-turn-moment-card::after,
+  html:not(.fr-force-motion) .fr-boss-cinematic-card.is-boss-striking .fr-boss-cinematic-art img,
+  html:not(.fr-force-motion) .fr-boss-cinematic-card.is-boss-striking .fr-boss-cinematic-art span,
+  html:not(.fr-force-motion) .fr-boss-cinematic-card.is-boss-hurt::before,
+  html:not(.fr-force-motion) .fr-boss-cinematic-card.is-boss-hurt .fr-boss-cinematic-art img,
+  html:not(.fr-force-motion) .fr-boss-cinematic-card.is-boss-hurt .fr-boss-cinematic-art span,
+  html:not(.fr-force-motion) .fr-boss-event-hp.is-boss-hurt .fr-boss-hit-art,
+  html:not(.fr-force-motion) .fr-boss-event-hp.is-boss-hurt::after {
+    animation: none;
+  }
+  html:not(.fr-force-motion) .fr-boss-cinematic-card.is-boss-hurt::before,
+  html:not(.fr-force-motion) .fr-boss-event-hp.is-boss-hurt::after { opacity: 0; }
 }
 
 /* Poison gets its own color identity */
@@ -9967,6 +10750,857 @@
 
   .fr-boss-target-dialog-actions .fr-btn {
     flex: 1 1 auto;
+  }
+}
+
+/* Desktop party portraits: reserve separate space for identity, effects and stats. */
+@media (min-width: 761px) {
+  .fr-dungeon-live .fr-party-turn-member.fr-hero-showcase-card {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(88px, auto) minmax(100px, 1fr) auto 74px;
+    flex: 0 0 clamp(270px, 26vw, 300px) !important;
+    width: clamp(270px, 26vw, 300px) !important;
+    height: 350px !important;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-header {
+    position: relative !important;
+    inset: auto !important;
+    grid-row: 1;
+    grid-column: 1;
+    min-height: 88px;
+    margin: 0 !important;
+    padding: 0.75rem 0.85rem !important;
+    align-items: flex-start;
+    background: linear-gradient(180deg, rgba(4, 7, 16, .96), rgba(4, 7, 16, .83));
+    border-bottom: 1px solid rgba(255, 224, 151, .2);
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card.is-current-turn .fr-hero-showcase-header {
+    padding-top: 0.75rem !important;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-name {
+    max-width: calc(100% - 44px);
+    padding-right: 0;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-name strong,
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-name span {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-name strong {
+    font-size: clamp(1.1rem, 1.5vw, 1.35rem) !important;
+    line-height: 1.05;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-name span {
+    font-size: 0.82rem !important;
+    line-height: 1.2;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-party-turn-ribbon {
+    top: 0.65rem !important;
+    right: 0.65rem !important;
+    left: auto !important;
+    transform: none !important;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card.is-current-turn .fr-hero-showcase-crown {
+    margin-top: 1.5rem;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-status-row {
+    position: relative !important;
+    inset: auto !important;
+    grid-row: 3;
+    grid-column: 1;
+    z-index: 8;
+    max-height: 3.4rem;
+    margin: 0 !important;
+    padding: 0.35rem 0.65rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    background: rgba(4, 7, 16, .9);
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-status-row .fr-combat-chip {
+    flex: 0 0 auto;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-showcase-stats {
+    position: relative !important;
+    inset: auto !important;
+    grid-row: 4;
+    grid-column: 1;
+    align-self: stretch;
+    gap: 0.4rem !important;
+    padding: 0.45rem 0.65rem 0.65rem !important;
+    background: rgba(4, 7, 16, .94);
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-stat-card {
+    height: 58px !important;
+    min-height: 58px !important;
+    place-items: end center !important;
+    padding: 0.25rem 0.2rem 0.35rem !important;
+    background: rgba(20, 19, 23, .96) !important;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-stat-bg-icon {
+    top: 30% !important;
+    left: 50% !important;
+    width: 32% !important;
+    height: 38% !important;
+    opacity: .72;
+  }
+
+  .fr-dungeon-live .fr-hero-showcase-card .fr-hero-stat-value {
+    justify-self: center !important;
+    font-size: 1.02rem !important;
+    line-height: 1 !important;
+  }
+}
+
+@media (min-width: 980px) {
+  .fr-dungeon-room-side .fr-party-turn-member.fr-hero-showcase-card {
+    width: 100% !important;
+    flex-basis: auto !important;
+  }
+}
+
+/* Boss skill picker uses the same unclipped viewport layer as room skills. */
+.fr-boss-skill-popover-panel[popover]:not(:popover-open) { display: none !important; }
+.fr-boss-skill-popover .fr-boss-skill-popover-panel:popover-open {
+  position: fixed !important;
+  inset: auto !important;
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: min(540px, calc(100vw - 2rem)) !important;
+  max-height: min(70dvh, 560px) !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
+  display: grid !important;
+  overflow-y: auto !important;
+  z-index: 10100 !important;
+}
+.fr-boss-skill-popover-panel::backdrop { background: rgba(2, 4, 11, .76); }
+.fr-boss-skill-popover-panel .fr-popover-heading { padding-right: 2rem; }
+.fr-boss-skill-popover:has(.fr-boss-skill-popover-panel:popover-open)::before {
+  content: none !important;
+}
+@media (max-width: 720px) {
+  .fr-boss-skill-popover .fr-boss-skill-popover-panel:popover-open {
+    width: calc(100vw - 1.5rem) !important;
+    max-height: calc(100dvh - 1.5rem) !important;
+  }
+}
+
+/* Boss damage result: one compact, fully visible panel without nested scrollbars. */
+#dungeon-event-overlay:not([hidden]):has(.is-boss-hit) {
+  display: grid;
+  place-items: center;
+  overflow: visible !important;
+}
+#dungeon-event-card.is-boss-hit {
+  display: grid;
+  gap: clamp(.45rem, 1.2dvh, .8rem);
+  width: min(680px, calc(100vw - 1.5rem)) !important;
+  max-height: none !important;
+  padding: clamp(.75rem, 1.5dvh, 1rem) !important;
+  overflow: visible !important;
+}
+#dungeon-event-card.is-boss-hit .fr-party-event-header h2 {
+  margin: .15rem 0;
+  font-size: clamp(1.3rem, 3.5vw, 1.65rem);
+}
+#dungeon-event-card.is-boss-hit .fr-party-event-header p { margin: .2rem 0 0; }
+#dungeon-event-card.is-boss-hit .fr-party-event-skill-banner {
+  padding: .45rem .75rem;
+}
+#dungeon-event-card.is-boss-hit .fr-party-event-skill-banner strong {
+  font-size: clamp(1.25rem, 4vw, 2rem);
+}
+#dungeon-event-card.is-boss-hit .fr-party-event-snapshot {
+  width: 100% !important;
+  max-height: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+#dungeon-event-card.is-boss-hit .fr-boss-event-hp {
+  display: grid;
+  grid-template-columns: min(27%, 130px) minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(.6rem, 2vw, 1rem);
+  padding: .65rem;
+}
+#dungeon-event-card.is-boss-hit .fr-boss-hit-art {
+  grid-row: 1 / span 4;
+  height: clamp(100px, 21dvh, 160px);
+  min-width: 0;
+}
+#dungeon-event-card.is-boss-hit .fr-boss-event-hp p { margin: 0; }
+#dungeon-event-card.is-boss-hit .fr-dungeon-event-meta { margin: 0; }
+#dungeon-event-card.is-boss-hit #dungeon-event-close { margin: 0; }
+
+/* Rage artwork keeps its own colours; red is reserved for the brief hit flash. */
+.fr-boss-phase-rage .fr-boss-cinematic-card:not(.is-boss-hurt)::after {
+  background: linear-gradient(180deg, rgba(3, 8, 15, .04), rgba(3, 8, 15, .38)) !important;
+}
+
+/* Keep the submitted answer visible after the room roll animation takes over. */
+.fr-room-action-answer[hidden] { display: none !important; }
+.fr-room-action-answer {
+  margin: .7rem .2rem 0;
+  padding: .7rem .85rem;
+  border: 1px solid rgba(246, 211, 101, .3);
+  border-radius: 12px;
+  color: #fff4d6;
+  background: rgba(3, 8, 15, .58);
+  font-size: .9rem;
+  font-style: italic;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.fr-room-action-stage.is-playing .fr-room-action-answer {
+  animation: fr-action-legend .4s 2.2s both;
+}
+
+/* Boss-room item use mirrors the disappearing dungeon item portrait. */
+.fr-boss-item-use-overlay[hidden], .fr-boss-outcome-prelude[hidden] { display: none !important; }
+.fr-boss-item-use-overlay, .fr-boss-outcome-prelude {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(2, 5, 13, .88);
+  backdrop-filter: blur(8px);
+}
+.fr-boss-item-use-card, .fr-boss-outcome-prelude-card {
+  width: min(500px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: .7rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid rgba(246, 211, 101, .55);
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 25%, rgba(246, 211, 101, .16), transparent 70%), #0c0d1b;
+  color: #fff4d6;
+  text-align: center;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, .7);
+}
+.fr-boss-item-use-portrait {
+  width: clamp(130px, 34vw, 185px);
+  height: clamp(130px, 34vw, 185px);
+  border: 2px solid #f6d365;
+  border-radius: 16px;
+  box-shadow: 0 0 25px rgba(246, 211, 101, .65);
+  overflow: hidden;
+}
+.fr-boss-item-use-portrait img, .fr-boss-item-use-portrait span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-size: 4rem;
+}
+.fr-boss-item-use-portrait img[hidden], .fr-boss-item-use-portrait span[hidden] { display: none; }
+.fr-boss-item-use-overlay.is-playing .fr-boss-item-use-portrait {
+  animation: fr-room-item-vanish 1.4s ease-in both;
+}
+.fr-boss-item-use-legend {
+  color: #f6d365;
+  font-size: clamp(1.7rem, 6vw, 2.5rem);
+  text-transform: uppercase;
+}
+.fr-boss-item-use-overlay.is-playing .fr-boss-item-use-legend {
+  animation: fr-room-item-legend .55s 1.35s both;
+}
+.fr-boss-item-use-card p { margin: 0; }
+.fr-boss-item-use-overlay.is-playing .fr-boss-item-use-card p,
+.fr-boss-item-use-overlay.is-playing #boss-item-use-name {
+  animation: fr-action-legend .45s 1.35s both;
+}
+.fr-boss-item-use-resources { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.fr-boss-item-use-resource {
+  padding: .35rem .7rem;
+  border: 1px solid rgba(117, 218, 151, .65);
+  border-radius: 999px;
+  color: #9ff2b8;
+  background: rgba(46, 114, 67, .22);
+  animation: fr-action-legend .5s 1.5s both;
+}
+.fr-boss-item-use-card .fr-btn { width: 100%; }
+
+/* A miss reveals only the unharmed boss and the failure legend. */
+#dungeon-event-card.is-boss-failure {
+  width: min(480px, calc(100vw - 1.5rem)) !important;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  overflow: visible !important;
+}
+#dungeon-event-card.is-boss-failure .fr-party-event-header,
+#dungeon-event-card.is-boss-failure .fr-party-event-skill-banner,
+#dungeon-event-card.is-boss-failure .fr-dungeon-event-meta { display: none !important; }
+#dungeon-event-card.is-boss-failure .fr-party-event-snapshot {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.fr-boss-failure-portrait {
+  position: relative;
+  width: clamp(145px, 42vw, 210px);
+  aspect-ratio: 1;
+  border: 2px solid #ff707d;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 0 24px rgba(255, 70, 84, .7);
+  animation: fr-boss-hurt-shake .75s ease-in-out both;
+}
+.fr-boss-failure-portrait img, .fr-boss-failure-portrait span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-size: 4rem;
+}
+.fr-boss-failure-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 42, 60, .45);
+  animation: fr-boss-hurt-flash 1.5s ease-out both;
+}
+.fr-boss-failure-legend {
+  color: #ff707d;
+  font-size: clamp(1.8rem, 7vw, 2.7rem);
+  animation: fr-action-legend .7s .45s both;
+}
+#dungeon-event-card.is-boss-failure #dungeon-event-close { width: 100%; }
+
+/* Final encounter beat runs before the existing ending cinematic. */
+.fr-boss-outcome-prelude-card { width: min(700px, 100%); gap: 1.2rem; }
+.fr-boss-outcome-prelude.is-defeat .fr-boss-outcome-prelude-card { border-color: #ff707d; }
+.fr-boss-outcome-portraits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.4rem, 2vw, 1rem);
+  width: 100%;
+}
+.fr-boss-outcome-party { display: flex; justify-content: center; flex-wrap: wrap; gap: .35rem; }
+.fr-boss-outcome-hero, .fr-boss-outcome-enemy {
+  display: grid;
+  gap: .3rem;
+  width: clamp(66px, 14vw, 112px);
+  min-width: 0;
+  font-size: .72rem;
+}
+.fr-boss-outcome-enemy { width: clamp(95px, 21vw, 150px); justify-self: center; }
+.fr-boss-outcome-hero img, .fr-boss-outcome-enemy img,
+.fr-boss-outcome-hero span, .fr-boss-outcome-enemy span {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 2px solid #f6d365;
+  border-radius: 12px;
+}
+.fr-boss-outcome-enemy img, .fr-boss-outcome-enemy span { border-color: #ff707d; }
+.fr-boss-outcome-hero strong, .fr-boss-outcome-enemy strong { overflow-wrap: anywhere; }
+.fr-boss-outcome-versus { color: #fff4d6; font-weight: 900; font-size: 1.2rem; }
+.fr-boss-outcome-legend {
+  color: #f6d365;
+  font-size: clamp(2.2rem, 9vw, 4rem);
+  letter-spacing: .08em;
+  text-shadow: 0 0 24px currentColor;
+}
+.fr-boss-outcome-prelude.is-defeat .fr-boss-outcome-legend { color: #ff707d; }
+.fr-boss-outcome-prelude.is-playing .fr-boss-outcome-hero { animation: fr-boss-outcome-party 2.5s ease-in-out both; }
+.fr-boss-outcome-prelude.is-playing .fr-boss-outcome-enemy { animation: fr-boss-outcome-enemy 2.5s ease-in-out both; }
+.fr-boss-outcome-prelude.is-playing .fr-boss-outcome-legend { animation: fr-action-legend .7s 1.25s both; }
+@keyframes fr-boss-outcome-party { 0% { opacity: 0; transform: translateX(-35px); } 35%, 75% { opacity: 1; transform: translateX(0); } 100% { opacity: .7; } }
+@keyframes fr-boss-outcome-enemy { 0% { opacity: 0; transform: translateX(35px); } 35%, 75% { opacity: 1; transform: translateX(0); } 100% { opacity: .7; } }
+@media (max-width: 540px) {
+  .fr-boss-outcome-hero { width: clamp(56px, 16vw, 78px); }
+  .fr-boss-outcome-enemy { width: clamp(88px, 24vw, 120px); }
+}
+
+/* Boss actions show exact per-hero consequences inside the cinematic. */
+.fr-boss-turn-moment {
+  inset: 0 !important;
+  padding: .75rem !important;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: rgba(2, 5, 13, .74);
+  backdrop-filter: blur(6px);
+  pointer-events: auto !important;
+}
+.fr-boss-turn-moment-card {
+  box-sizing: border-box;
+  width: min(680px, calc(100vw - 1.5rem)) !important;
+  max-width: 100%;
+  max-height: none;
+  min-width: 0;
+  padding: clamp(.75rem, 2dvh, 1rem) !important;
+  overflow: hidden;
+}
+.fr-boss-turn-moment-card h2 {
+  font-size: clamp(1.3rem, 3.5vw, 1.95rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.fr-boss-turn-moment-card > p {
+  font-size: .9rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.fr-boss-turn-moment-meta { margin-top: .55rem; }
+.fr-boss-turn-continue {
+  width: 100%;
+  margin-top: .85rem;
+}
+.fr-boss-turn-continue:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+.fr-boss-turn-targets[hidden] { display: none !important; }
+.fr-boss-turn-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+  margin-top: .7rem;
+  text-align: left;
+}
+.fr-boss-turn-target {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: .65rem;
+  align-items: center;
+  min-width: 0;
+  padding: .55rem;
+  border: 1px solid rgba(255, 112, 125, .35);
+  border-radius: 14px;
+  background: rgba(9, 13, 25, .86);
+}
+.fr-boss-turn-targets.is-playing .fr-boss-turn-target {
+  animation: fr-action-legend .45s ease-out both;
+}
+.fr-boss-turn-targets.is-playing .fr-boss-turn-target:nth-child(2) { animation-delay: .1s; }
+.fr-boss-turn-targets.is-playing .fr-boss-turn-target:nth-child(3) { animation-delay: .2s; }
+.fr-boss-turn-targets.is-playing .fr-boss-turn-target:nth-child(4) { animation-delay: .3s; }
+.fr-boss-turn-target-portrait {
+  width: 64px;
+  height: 72px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 211, 106, .7);
+  border-radius: 9px;
+}
+.fr-boss-turn-target-portrait img, .fr-boss-turn-target-portrait span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-size: 2rem;
+}
+.fr-boss-turn-target.is-damaged .fr-boss-turn-target-portrait {
+  animation: fr-boss-hurt-shake .75s .35s ease-in-out both;
+}
+.fr-boss-turn-target-details { display: grid; gap: .3rem; min-width: 0; }
+.fr-boss-turn-moment-card .fr-boss-turn-target-details > strong {
+  margin: 0;
+  color: #fff4d6;
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+}
+.fr-boss-turn-target-values {
+  color: #f7d4d7;
+  font-size: .74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.fr-boss-turn-target-track {
+  height: .65rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .15);
+}
+.fr-boss-turn-target-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff526a, #ff8391);
+  transition: width 1s ease .25s;
+}
+.fr-boss-turn-target-statuses { display: flex; flex-wrap: wrap; gap: .25rem; }
+.fr-boss-turn-target-statuses .fr-combat-chip { min-height: 1.15rem; font-size: .6rem; }
+.fr-boss-turn-targets.is-playing .fr-combat-chip.is-new-status {
+  animation: fr-action-badge .55s .8s ease-out both;
+}
+@media (max-width: 520px) {
+  .fr-boss-turn-moment-card { padding: .8rem !important; }
+  .fr-boss-turn-targets { gap: .4rem; }
+  .fr-boss-turn-target { grid-template-columns: 46px minmax(0, 1fr); gap: .35rem; padding: .4rem; }
+  .fr-boss-turn-target-portrait { width: 46px; height: 58px; }
+  .fr-boss-turn-target-values { font-size: .66rem; }
+}
+
+/* Portrait source art must remain visible in frames of very different shapes. */
+.fr-room-stage-card.has-room-art {
+  background: #07121e !important;
+}
+
+.fr-room-stage-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.fr-room-stage-art::before {
+  content: "";
+  position: absolute;
+  inset: -20px;
+  background: var(--room-bg, none) center 38% / cover no-repeat;
+  filter: blur(18px) brightness(.42);
+}
+
+.fr-room-stage-art img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.fr-boss-cinematic-art {
+  background: radial-gradient(circle at 50% 38%, rgb(var(--dungeon-rgb) / .18), #07121e 78%);
+  isolation: isolate;
+}
+
+.fr-boss-cinematic-art::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  background: var(--boss-art, none) center 38% / cover no-repeat;
+  filter: blur(22px) brightness(.4);
+}
+
+.fr-boss-cinematic-art img {
+  position: relative;
+}
+
+@media (min-width: 761px) {
+  .fr-boss-cinematic-art img {
+    object-fit: contain !important;
+    object-position: center !important;
+  }
+}
+
+.fr-room-story-image-wrap {
+  background: radial-gradient(circle at center, rgb(var(--dungeon-rgb) / .18), #07121e 80%);
+}
+
+.fr-room-story-image-wrap img {
+  object-fit: contain !important;
+  object-position: center !important;
+}
+
+.fr-room-action-art img,
+.fr-room-action-item-art img,
+.fr-boss-outcome-hero img,
+.fr-boss-outcome-enemy img {
+  object-position: center 28%;
+}
+
+/* Match the compact mobile boss HUD when desktop status effects are present. */
+@media (min-width: 761px) {
+  .fr-boss-ui-v2:has(.fr-boss-status-strip-v2) .fr-boss-difficulty-v2 {
+    display: none !important;
+  }
+
+  .fr-boss-status-strip-v2 {
+    top: 4.15rem !important;
+    width: min(70%, 520px) !important;
+    align-items: center;
+    gap: .35rem;
+  }
+
+  .fr-boss-status-strip-v2 .fr-combat-chip {
+    min-height: 1.3rem;
+    max-width: 10rem;
+    padding: .16rem .5rem;
+    font-size: .64rem;
+    line-height: 1;
+  }
+
+  .fr-boss-status-strip-v2 .fr-combat-chip-label {
+    white-space: nowrap;
+  }
+}
+
+#dungeon-event-card.is-boss-failure .fr-boss-failure-portrait {
+  animation: fr-boss-miss-glow 1.8s ease-in-out infinite alternate;
+}
+
+#dungeon-event-card.is-boss-failure .fr-boss-failure-portrait img {
+  object-position: center 28%;
+}
+
+#dungeon-event-card.is-boss-failure .fr-boss-failure-portrait::after {
+  background: rgba(255, 42, 60, .18);
+}
+
+@keyframes fr-boss-miss-glow {
+  from { box-shadow: 0 0 16px rgba(255, 70, 84, .55); }
+  to { box-shadow: 0 0 28px rgba(255, 70, 84, .95), 0 0 58px rgba(255, 35, 55, .48); }
+}
+
+/* Compact room identity on phones so the illustration stays the focus. */
+@media (max-width: 760px) {
+  .fr-room-stage-top {
+    inset: .55rem .6rem auto !important;
+    grid-template-columns: minmax(0, 1fr) 76px !important;
+    gap: .35rem !important;
+  }
+
+  .fr-room-stage-title {
+    max-width: none !important;
+  }
+
+  .fr-room-stage-title h2 {
+    max-width: none !important;
+    margin: .12rem 0 .28rem !important;
+    font-size: clamp(1.4rem, 6.4vw, 1.95rem) !important;
+    line-height: 1 !important;
+    letter-spacing: .035em !important;
+    overflow-wrap: break-word;
+  }
+
+  .fr-room-stage-difficulty {
+    gap: .12rem;
+    padding: .16rem .32rem;
+  }
+
+  .fr-room-stage-difficulty .fr-png-icon-xs {
+    width: 12px;
+    height: 12px;
+  }
+
+  .fr-room-stage-type {
+    max-width: 76px !important;
+    gap: .08rem !important;
+  }
+
+  .fr-room-stage-type .fr-room-type-icon {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .fr-room-stage-type .fr-room-type-label {
+    max-width: 76px !important;
+    padding: .12rem .25rem !important;
+    font-size: .53rem !important;
+    line-height: 1.1 !important;
+  }
+}
+
+/* Keep the whole portrait visible during the boss reveal at every width. */
+#boss-reveal-boss {
+  isolation: isolate;
+  background: #07121e;
+}
+
+#boss-reveal-boss::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  z-index: 0;
+  background: var(--reveal-boss-art, none) center 35% / cover no-repeat;
+  filter: blur(22px) brightness(.4);
+}
+
+#boss-reveal-boss img {
+  position: relative;
+  z-index: 1;
+  object-fit: contain !important;
+  object-position: center !important;
+  background: transparent !important;
+}
+
+#boss-reveal-boss::after { z-index: 2; }
+
+/* Faces and all three combat values in the boss turn order. */
+.fr-boss-hero-bg { background-position: center, center 22%; }
+.fr-boss-roster-thumb img { object-position: center 20%; }
+.fr-boss-mini-bars { gap: .28rem; }
+.fr-boss-mini-bars span { font-size: .68rem; }
+
+/* Dungeon turn order uses the same compact visual language as boss turns. */
+.fr-dungeon-room-side .fr-party-turn-members { display: none !important; }
+.fr-dungeon-room-side .fr-party-turn-mobile-list {
+  display: grid !important;
+  gap: .65rem !important;
+  width: 100%;
+  margin-top: .65rem;
+}
+
+.fr-dungeon-room-side .fr-party-turn-mobile-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) !important;
+  align-items: center;
+  gap: .65rem !important;
+  min-width: 0;
+  min-height: 96px;
+  padding: .55rem !important;
+  overflow: hidden;
+  border: 1px solid rgb(var(--dungeon-rgb) / .3);
+  border-radius: 18px;
+  background:
+    linear-gradient(90deg, rgba(3, 8, 15, .48), rgba(3, 8, 15, .87)),
+    var(--hero-bg, none) center 16% / cover no-repeat,
+    #07121e;
+}
+
+.fr-dungeon-room-side .fr-party-turn-mobile-card.is-current-turn {
+  border-color: rgb(var(--dungeon-rgb) / .8);
+  box-shadow: 0 0 18px rgb(var(--dungeon-rgb) / .3);
+}
+
+.fr-dungeon-room-side .fr-party-turn-mobile-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px !important;
+  height: 76px !important;
+  overflow: hidden;
+  border: 1px solid rgb(var(--dungeon-rgb) / .5);
+  border-radius: 13px;
+  background: #07121e;
+}
+
+.fr-dungeon-room-side .fr-party-turn-mobile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+.fr-dungeon-room-side .fr-party-turn-mobile-badge { display: none; }
+.fr-dungeon-room-side .fr-party-turn-mobile-info {
+  display: grid;
+  min-width: 0;
+  gap: .3rem;
+}
+.fr-dungeon-room-side .fr-party-turn-mobile-card.is-current-turn .fr-party-turn-mobile-info {
+  padding-right: 2.7rem;
+}
+.fr-dungeon-room-side .fr-party-turn-mobile-name-row {
+  display: flex;
+  align-items: start;
+  min-width: 0;
+  gap: .3rem;
+}
+.fr-dungeon-room-side .fr-party-turn-mobile-name-row > div { min-width: 0; }
+.fr-dungeon-room-side .fr-party-turn-mobile-name-row strong {
+  display: block;
+  overflow: hidden;
+  color: #ffc85a;
+  font-size: .92rem;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fr-dungeon-room-side .fr-party-turn-mobile-name-row span {
+  display: block;
+  margin-top: .1rem;
+  color: #fff4d6;
+  font-size: .72rem;
+  line-height: 1.1;
+}
+.fr-dungeon-room-side .fr-party-turn-mobile-crown {
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+}
+.fr-dungeon-room-side .fr-party-turn-mobile-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+}
+.fr-dungeon-room-side .fr-mobile-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  min-width: 0;
+  min-height: 1.4rem !important;
+  height: auto !important;
+  padding: .15rem .35rem;
+  border: 1px solid rgb(var(--dungeon-rgb) / .24);
+  border-radius: 999px !important;
+  background: rgba(0, 0, 0, .48);
+}
+.fr-dungeon-room-side .fr-mobile-stat-icon {
+  position: static;
+  width: 14px !important;
+  height: 14px !important;
+  flex: 0 0 auto;
+  opacity: .82;
+  object-fit: contain;
+}
+.fr-dungeon-room-side .fr-mobile-stat strong {
+  color: #fff4d6;
+  font-size: .7rem;
+  line-height: 1;
+}
+.fr-dungeon-room-side .fr-room-turn-marker {
+  position: absolute;
+  top: .45rem;
+  right: .45rem;
+  border: 1px solid rgba(255, 226, 154, .72);
+  border-radius: 999px;
+  padding: .1rem .35rem;
+  color: #191105;
+  background: #f5c964;
+  font-size: .58rem;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+@media (max-width: 520px) {
+  .fr-dungeon-room-side .fr-party-turn-mobile-card {
+    grid-template-columns: 48px minmax(0, 1fr) !important;
+    min-height: 76px;
+    gap: .45rem !important;
+    padding: .4rem !important;
+  }
+  .fr-dungeon-room-side .fr-party-turn-mobile-avatar {
+    width: 48px !important;
+    height: 60px !important;
   }
 }
 

@@ -9,7 +9,7 @@
         <article class="fr-boss-cinematic-card" data-boss-card>
           <div class="fr-boss-cinematic-frame" aria-hidden="true"></div>
 
-          <div class="fr-boss-cinematic-art">
+          <div class="fr-boss-cinematic-art"{% if boss_encounter.phase == "RAGE" and boss_encounter.boss.rage_image %} style="--boss-art: url('{{ boss_encounter.boss.rage_image.url }}');"{% elif boss_encounter.boss.image %} style="--boss-art: url('{{ boss_encounter.boss.image.url }}');"{% endif %}>
             {% if boss_encounter.phase == "RAGE" and boss_encounter.boss.rage_image %}
               <img
                 src="{{ boss_encounter.boss.rage_image.url }}"
@@ -110,7 +110,8 @@
       class="fr-production-source fr-boss-command-textarea"
       data-production-source="boss-{{ boss_encounter.id }}"
       rows="3"
-      placeholder="{% if character.english_level == 'LEVEL_1' %}Use can / can't.{% elif character.english_level == 'LEVEL_2' %}Use simple past.{% elif character.english_level == 'LEVEL_3' %}Use a modal verb.{% elif character.english_level == 'LEVEL_4' %}Use a gerund or infinitive.{% elif character.english_level == 'LEVEL_5' %}Use present perfect or a strategy connector.{% else %}Write your battle command.{% endif %}"
+      aria-label="{{ boss_production_prompt }}"
+      placeholder="Describe your action..."
       required
     ></textarea>
 
@@ -177,7 +178,8 @@
       <span>Skill</span>
     </summary>
 
-    <div class="fr-corner-popover-panel fr-boss-skill-popover-panel">
+    <div class="fr-corner-popover-panel fr-boss-skill-popover-panel" popover="manual" role="dialog" aria-label="Boss skills">
+      <button type="button" class="fr-boss-skill-close" aria-label="Close boss skills">×</button>
       <div class="fr-popover-heading">
         <span class="fr-kicker">Boss Skills</span>
         <strong>Choose a skill</strong>
@@ -516,6 +518,11 @@
                         {{ member_character.current_life }}/{{ member_character.character_class.max_life }}
                       </span>
 
+                      <span title="Attack">
+                        {% include "fantasy_roles/partials/_png_icon.html" with name="attack" extra_class="fr-boss-mini-icon" alt="Attack" %}
+                        {{ member_character.character_class.attack }}
+                      </span>
+
                       <span>
                         {% include "fantasy_roles/partials/_png_icon.html" with name="ap" extra_class="fr-boss-mini-icon" alt="AP" %}
                         {{ member_character.current_action_points }}/{{ member_character.character_class.action_points }}
@@ -664,6 +671,7 @@
   ></div>
 
   {{ latest_boss_ability_log.damage_breakdown|json_script:"latest-boss-log-damage-breakdown" }}
+  {{ latest_boss_ability_log.target_outcomes|json_script:"latest-boss-log-target-outcomes" }}
 {% endif %}
 
 {% if latest_boss_player_animation_log %}
@@ -681,6 +689,8 @@
     data-character-max-ap="{{ latest_boss_player_animation_log.character.character_class.action_points }}"
     data-skill-name="{% if latest_boss_player_animation_log.player_skill %}{{ latest_boss_player_animation_log.player_skill.name|escape }}{% endif %}"
     data-skill-ap-cost="{% if latest_boss_player_animation_log.player_skill %}{{ latest_boss_player_animation_log.player_skill.ap_cost }}{% else %}0{% endif %}"
+    data-item-name="{% if latest_boss_player_animation_log.player_item %}{{ latest_boss_player_animation_log.player_item.name|escape }}{% endif %}"
+    data-item-image="{% if latest_boss_player_animation_log.player_item and latest_boss_player_animation_log.player_item.image %}{{ latest_boss_player_animation_log.player_item.image.url }}{% endif %}"
     data-success="{{ latest_boss_player_animation_log.success|yesno:'true,false' }}"
     data-die-roll="{{ latest_boss_player_animation_log.die_roll|default:'' }}"
     data-roll-bonus="{{ latest_boss_player_animation_log.roll_bonus|default:'0' }}"
@@ -693,6 +703,7 @@
     data-boss-name="{{ boss_encounter.current_boss_name|escape }}"
     data-boss-current-life="{{ boss_encounter.current_life }}"
     data-boss-max-life="{{ boss_encounter.max_life_for_current_phase }}"
+    data-boss-normal-max-life="{{ boss_encounter.boss.phase_one_life }}"
   ></div>
 
   {{ latest_boss_player_animation_log.roll_breakdown|json_script:"latest-boss-player-roll-breakdown" }}
@@ -713,6 +724,12 @@
     data-current-life="{{ boss_encounter.current_life }}"
     data-threshold-life="{{ boss_encounter.boss.phase_two_life }}"
     data-normal-image="{% if boss_encounter.boss.image %}{{ boss_encounter.boss.image.url }}{% endif %}"
+    data-normal-max-life="{{ boss_encounter.boss.phase_one_life }}"
+    {% with normal_slug=boss_encounter.boss.normal_name|slugify %}
+      {% with normal_nameplate_path="fantasy_roles/img/bosses/nameplates/"|add:normal_slug|add:".png" %}
+        data-normal-nameplate="{% static normal_nameplate_path %}"
+      {% endwith %}
+    {% endwith %}
     data-rage-image="{% if boss_encounter.boss.rage_image %}{{ boss_encounter.boss.rage_image.url }}{% elif boss_encounter.boss.image %}{{ boss_encounter.boss.image.url }}{% endif %}"
   ></div>
 {% endif %}

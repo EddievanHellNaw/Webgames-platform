@@ -339,6 +339,62 @@ class AdventuringParty(models.Model):
         return self.members.count()
 
 
+class PartyEnrollment(models.Model):
+    """Party assignment made before a guest creates a character."""
+
+    party = models.ForeignKey(
+        AdventuringParty, on_delete=models.CASCADE, related_name="enrollments",
+    )
+    participant = models.OneToOneField(
+        Participant, on_delete=models.CASCADE, related_name="fantasy_party_enrollment",
+    )
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        if self.party_id and self.participant_id:
+            if self.party.session_id != self.participant.session_id:
+                raise ValidationError("Participant and party must belong to the same session.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class DungeonVote(models.Model):
+    """One current dungeon preference per enrolled participant."""
+
+    party = models.ForeignKey(
+        AdventuringParty, on_delete=models.CASCADE, related_name="dungeon_votes",
+    )
+    participant = models.ForeignKey(
+        Participant, on_delete=models.CASCADE, related_name="fantasy_dungeon_votes",
+    )
+    dungeon = models.ForeignKey(
+        "Dungeon", on_delete=models.PROTECT, related_name="party_votes",
+    )
+    submitted_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["party", "participant"], name="unique_dungeon_vote_per_party_guest",
+            ),
+        ]
+
+    def clean(self):
+        if self.party_id and self.participant_id:
+            if self.party.session_id != self.participant.session_id:
+                raise ValidationError("Voter and party must belong to the same session.")
+            if not PartyEnrollment.objects.filter(
+                party_id=self.party_id, participant_id=self.participant_id,
+            ).exists():
+                raise ValidationError("Only enrolled party members may vote.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
 class PartyMember(models.Model):
     party = models.ForeignKey(
         AdventuringParty,
@@ -1361,6 +1417,11 @@ class BossActionLog(models.Model):
         default=list,
         blank=True,
     )
+    target_outcomes = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Per-hero Life and status changes caused by this boss action.",
+    )
     round_number = models.PositiveIntegerField(default=1)
     player_phase_number = models.PositiveIntegerField(default=0)
 
@@ -1641,6 +1702,12 @@ class RoomAttempt(models.Model):
         default=list,
         blank=True,
         help_text="Named damage reductions or increases for UI animation. Example: [{'label': 'Protection Ring', 'value': -2}]",
+    )
+
+    resource_snapshot = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Character Life and AP before and after this attempt, for result animations.",
     )
 
     final_roll_total = models.PositiveSmallIntegerField(null=True, blank=True)

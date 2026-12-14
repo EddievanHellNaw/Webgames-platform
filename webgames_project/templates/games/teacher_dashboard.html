@@ -1,42 +1,26 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Teacher Dashboard · Webgames{% endblock %}
+{% block title %}Teacher dashboard · Ludora{% endblock %}
 
 {% block content %}
 <section class="app-dashboard-hero">
-
-  <div class="app-ludora-brand">
-    <img
-      src="{% static 'img/ludora-logo.png' %}"
-      alt="Ludora - Classroom Adventures"
-    >
+  <div class="app-dashboard-intro">
+    <img class="app-dashboard-logo" src="{% static 'img/ludora-logo.png' %}" alt="" width="240" height="69">
+    <div>
+      <h1>Choose a classroom game</h1>
+      <p>Start a session, then share its join code with your students.</p>
+    </div>
   </div>
-
-  <span class="app-kicker">
-    Teacher Control Panel
-  </span>
-
-  <h1>Ludora Dashboard</h1>
-
-    <p>
-      Create classroom game sessions, invite students with a join code,
-      and manage live activities from one place.
-    </p>
-
-    <a
-    class="app-btn app-btn-secondary"
-    href="{% url 'creator:dashboard' %}"
->
-    Creator Studio
-</a>
+  <div class="app-dashboard-links">
+    <a class="app-btn app-btn-secondary" href="{% url 'creator:dashboard' %}">Creator Studio</a>
     <a class="app-btn app-btn-secondary" href="{% url 'sessions:teacher_session_history' %}">Session history</a>
-  </section>
+  </div>
+</section>
 
   <section class="app-panel">
     <div class="app-panel-heading">
-      <span class="app-kicker">Available Games</span>
-      <strong>Choose a game mode</strong>
+      <h2>Available games</h2>
     </div>
 
     {% if games %}
@@ -193,16 +177,14 @@
       </p>
     {% endif %}
   </section>
-  <section class="app-panel">
+  <section class="app-panel app-recent-sessions">
     <div class="app-panel-heading">
-      <span class="app-kicker">Your sessions</span>
-      <strong>Recent activity</strong>
+      <h2>Recent sessions</h2>
     </div>
     {% for session in recent_sessions %}
-      <p><a href="{% url 'sessions:teacher_session_report' session.join_code %}">{{ session.title }}</a>
+      <p><a href="{% url 'sessions:teacher_session_report' session.join_code %}" aria-label="{{ session.title }} · {{ session.game_template.title }} · {{ session.get_status_display }} · {{ session.created_at|date:'M j, Y' }} · Code {{ session.join_code }}">{{ session.title }}</a>
         <span class="app-muted-text">· {{ session.game_template.title }} · {{ session.get_status_display }} · {{ session.created_at|date:'M j, Y' }}</span></p>
     {% empty %}<p class="app-muted-text">No sessions yet.</p>{% endfor %}
     <a class="app-btn app-btn-secondary" href="{% url 'sessions:teacher_session_history' %}">View all sessions</a>
   </section>
-</section>
 {% endblock %}

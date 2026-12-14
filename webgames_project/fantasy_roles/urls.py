@@ -4,6 +4,7 @@ from . import views
 app_name = "fantasy_roles"
 
 urlpatterns = [
+    path("<str:join_code>/party/lobby/", views.party_lobby, name="party_lobby"),
     path(
         "<str:join_code>/character/create/",
         views.character_create,
@@ -59,9 +60,9 @@ urlpatterns = [
     name="submit_room_action",
     ),
     path(
-        "<str:join_code>/room/move/<int:room_id>/",
-        views.move_to_room,
-        name="move_to_room",
+        "<str:join_code>/room/continue/",
+        views.continue_to_next_room,
+        name="continue_to_next_room",
     ),
 
     path(

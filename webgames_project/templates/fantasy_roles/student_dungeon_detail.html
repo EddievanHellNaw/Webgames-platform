@@ -7,9 +7,14 @@
 
 {% block content %}
 <section class="student-dungeon">
+ <span id="last-authored-response" data-response="{{ last_authored_response }}" hidden></span>
  {% include "fantasy_roles/partials/_student_dungeon_live_shell.html" %}
 
 </section>
+<div id="dungeon-refresh-error" class="fr-muted-text" role="status" hidden>
+  Dungeon updates are unavailable. Your last update is still shown.
+  <button type="button" class="fr-btn" id="dungeon-refresh-retry">Retry updates</button>
+</div>
 <section class="fr-roll-overlay" id="roll-result-overlay" hidden>
   <article class="fr-roll-card" id="roll-result-card">
     <div class="fr-roll-card-header">
@@ -24,6 +29,37 @@
     <div class="fr-roll-sequence-wrap" id="roll-sequence-wrap" hidden>
   <div class="fr-roll-sequence-list" id="roll-sequence-list"></div>
 </div>
+
+    <div class="fr-room-action-stage" id="room-action-stage" hidden aria-live="polite">
+      <div class="fr-room-action-scene">
+        <div class="fr-room-action-actor fr-room-action-hero">
+          <div class="fr-room-action-art"><img id="room-action-hero-image" alt="" hidden><span id="room-action-hero-fallback" aria-hidden="true">✦</span></div>
+          <strong id="room-action-hero-name"></strong>
+        </div>
+        <div class="fr-room-action-impact" aria-hidden="true"></div>
+        <div class="fr-room-action-actor fr-room-action-room">
+          <div class="fr-room-action-art"><img id="room-action-room-image" alt="" hidden><span id="room-action-room-fallback" aria-hidden="true">◆</span></div>
+          <strong id="room-action-room-name"></strong>
+          <div class="fr-room-action-shards" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <div class="fr-room-action-item" id="room-action-item" hidden>
+          <div class="fr-room-action-item-art"><img id="room-action-item-image" alt="" hidden><span id="room-action-item-fallback" aria-hidden="true">✧</span></div>
+          <strong id="room-action-item-name"></strong>
+        </div>
+      </div>
+      <div class="fr-room-use-scene" id="room-use-scene" hidden>
+        <div class="fr-room-use-aura" aria-hidden="true"></div>
+        <div class="fr-room-use-portrait">
+          <div class="fr-room-use-art"><img id="room-use-image" alt="" hidden><span id="room-use-fallback" aria-hidden="true">✦</span></div>
+          <strong id="room-use-name"></strong>
+        </div>
+      </div>
+      <strong class="fr-room-action-legend" id="room-action-legend"></strong>
+      <blockquote class="fr-room-action-answer" id="room-action-answer" hidden></blockquote>
+      <strong class="fr-room-use-effect-name" id="room-use-effect-name" hidden></strong>
+      <p class="fr-room-action-consequence" id="room-action-consequence" hidden></p>
+      <div class="fr-room-resource-feedback" id="room-action-resource-feedback" hidden></div>
+    </div>
 
     <div class="fr-roll-summary">
       <div class="fr-roll-total-row" id="roll-total-row" hidden>
@@ -102,6 +138,8 @@
     </p>
 
     <div class="fr-boss-turn-moment-meta" id="boss-turn-moment-meta"></div>
+    <div class="fr-boss-turn-targets" id="boss-turn-targets" hidden></div>
+    <button type="button" class="fr-btn fr-btn-primary fr-boss-turn-continue" id="boss-turn-moment-close" disabled>Continue</button>
   </article>
 </div>
 <div id="dungeon-event-overlay" class="fr-dungeon-event-overlay" hidden>
@@ -257,8 +295,38 @@
   </article>
 </div>
 <div
+  id="boss-item-use-overlay"
+  class="fr-boss-item-use-overlay"
+  hidden
+>
+  <article class="fr-boss-item-use-card">
+    <div class="fr-boss-item-use-portrait">
+      <img id="boss-item-use-image" alt="" hidden>
+      <span id="boss-item-use-fallback" aria-hidden="true">✦</span>
+    </div>
+    <span class="fr-kicker" id="boss-item-use-name"></span>
+    <strong class="fr-boss-item-use-legend">Item Used</strong>
+    <p id="boss-item-use-effect"></p>
+    <div id="boss-item-use-resources" class="fr-boss-item-use-resources"></div>
+    <button type="button" class="fr-btn fr-btn-primary" id="boss-item-use-close">Continue</button>
+  </article>
+</div>
+<div id="boss-outcome-prelude" class="fr-boss-outcome-prelude" hidden>
+  <article class="fr-boss-outcome-prelude-card">
+    <div class="fr-boss-outcome-portraits">
+      <div class="fr-boss-outcome-party" id="boss-outcome-party"></div>
+      <span class="fr-boss-outcome-versus" aria-hidden="true">VS</span>
+      <div class="fr-boss-outcome-boss" id="boss-outcome-boss"></div>
+    </div>
+    <strong id="boss-outcome-legend" class="fr-boss-outcome-legend"></strong>
+  </article>
+</div>
+<div
   id="boss-ending-overlay"
   class="fr-ending-overlay {% if run and run.dungeon %}fr-dungeon-theme-{{ run.dungeon.name|slugify }}{% endif %}"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="boss-ending-title"
   hidden
 >
   <div class="fr-ending-stage">
@@ -270,7 +338,7 @@
 
     <div class="fr-ending-copy">
       <span class="fr-kicker" id="boss-ending-kicker">Final Outcome</span>
-      <h2 id="boss-ending-title">Victory</h2>
+      <h2 id="boss-ending-title" tabindex="-1">Victory</h2>
 
       <div class="fr-ending-text-box">
         <p id="boss-ending-typewriter"></p>
@@ -292,6 +360,11 @@
   </div>
 </div>
 <script>
+  document.documentElement.classList.add("fr-force-motion");
+  window.frDungeonMotionReduced = function () {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      !document.documentElement.classList.contains("fr-force-motion");
+  };
   window.frBossAnimationTiming = {
     retryDelay: 1000,
     afterPlayerAnimationDelay: 1000,
@@ -311,6 +384,17 @@
     const detail = document.getElementById("roll-result-detail");
     const actionQuote = document.getElementById("roll-action-quote");
     const closeButton = document.getElementById("close-roll-result");
+    const actionStage = document.getElementById("room-action-stage");
+    let actionStageTimer = null;
+    let actionCompletionTarget = null;
+    let actionCompletionHandler = null;
+    let actionUnlockTimer = null;
+    let actionFinalTitle = null;
+    const attemptQueue = [];
+    const queuedAttemptIds = new Set();
+    let activeAttemptScripts = null;
+    let attemptRetryScheduled = false;
+    const presentationMs = { room: 3600, mimic: 5200, reduced: 100 };
 
     if (!overlay || !card || !dice || !closeButton) {
       return;
@@ -364,6 +448,12 @@
     }
 
     function closeOverlay() {
+      if (closeButton.disabled) return;
+      window.clearTimeout(actionStageTimer);
+      window.clearTimeout(actionUnlockTimer);
+      if (actionCompletionTarget && actionCompletionHandler) {
+        actionCompletionTarget.removeEventListener("animationend", actionCompletionHandler);
+      }
       overlay.hidden = true;
       overlay.setAttribute("hidden", "");
 
@@ -384,6 +474,11 @@
       if (sequenceWrap) sequenceWrap.hidden = true;
       if (sequenceList) sequenceList.innerHTML = "";
       if (diceWrap) diceWrap.hidden = false;
+      if (actionStage) {
+        actionStage.hidden = true;
+        actionStage.className = "fr-room-action-stage";
+      }
+      actionFinalTitle = null;
       if (actionQuote) {
         actionQuote.hidden = true;
         actionQuote.textContent = "";
@@ -397,6 +492,191 @@
       ) {
         window.frBossPlayerEventGate.notifyAdvanced();
       }
+      activeAttemptScripts = null;
+      window.setTimeout(playNextAttempt, 0);
+    }
+
+    function setActionArt(imageId, fallbackId, url) {
+      const image = document.getElementById(imageId);
+      const fallback = document.getElementById(fallbackId);
+      if (!image || !fallback) return;
+      image.hidden = !url;
+      fallback.hidden = !!url;
+      if (url) image.src = url;
+      else image.removeAttribute("src");
+    }
+
+    function showRoomResourceFeedback(payload, success, snapshot) {
+      const container = document.getElementById("room-action-resource-feedback");
+      if (!container) return;
+      container.replaceChildren();
+      const actionType = payload.dataset.actionType;
+      const partyChanges = actionType === "USE_ITEM" && Array.isArray(snapshot.party)
+        ? snapshot.party : [];
+      const entries = partyChanges.length ? partyChanges : [snapshot];
+      entries.forEach(function (entry) {
+        [
+          { label: "HP", key: "life", max: Number(entry.max_life || payload.dataset.characterMaxLife) },
+          { label: "AP", key: "ap", max: Number(entry.max_ap || payload.dataset.characterMaxAp) },
+        ].forEach(function (resource) {
+        const before = Number(entry[resource.key + "_before"]);
+        const after = Number(entry[resource.key + "_after"]);
+        if (!Number.isFinite(before) || !Number.isFinite(after) ||
+            !Number.isFinite(resource.max) || resource.max <= 0 || before === after) return;
+        if (success && actionType !== "SKILL" && actionType !== "USE_ITEM" && after < before) return;
+
+        const row = document.createElement("div");
+        row.className = "fr-room-resource is-" + resource.key + (after > before ? " is-gain" : " is-loss");
+        const label = document.createElement("span");
+        label.textContent = partyChanges.length ? entry.name + " · " + resource.label : resource.label;
+        const values = document.createElement("strong");
+        values.className = "fr-room-resource-values";
+        values.textContent = before + "/" + resource.max + " → " + after + "/" + resource.max;
+        const track = document.createElement("div");
+        track.className = "fr-room-resource-track";
+        const fill = document.createElement("span");
+        fill.className = "fr-room-resource-fill";
+        fill.style.setProperty("--fr-resource-before", (Math.max(0, Math.min(before, resource.max)) / resource.max * 100) + "%");
+        fill.style.setProperty("--fr-resource-after", (Math.max(0, Math.min(after, resource.max)) / resource.max * 100) + "%");
+        track.appendChild(fill);
+        row.append(label, values, track);
+        container.appendChild(row);
+        });
+      });
+      container.hidden = !container.childElementCount;
+    }
+
+    function getUseEffectText(payload) {
+      const result = (payload.dataset.resultText || "").trim();
+      const nextTurn = result.lastIndexOf(" Next turn:");
+      const withoutTurn = nextTurn < 0 ? result : result.slice(0, nextTurn);
+      const firstSentence = withoutTurn.indexOf(". ");
+      return firstSentence < 0 ? withoutTurn : withoutTurn.slice(firstSentence + 2);
+    }
+
+    function playRoomActionScene(payload, success, item, resourceSnapshot) {
+      if (!actionStage) return;
+      if ((payload.dataset.actionType === "LEAVE_TREASURE" ||
+           payload.dataset.actionType === "SPECIAL_ACTION") && !item) {
+        closeButton.disabled = false;
+        closeButton.textContent = "Continue";
+        return;
+      }
+      const roomType = (payload.dataset.roomType || "").toLowerCase();
+      const isMimic = payload.dataset.isMimic === "true";
+      const isMimicReveal = isMimic && payload.dataset.actionType === "OPEN_CHEST";
+      const useType = payload.dataset.actionType === "SKILL" ? "skill-use"
+        : payload.dataset.actionType === "USE_ITEM" ? "item-use" : "";
+      const kind = useType || (isMimic || roomType.includes("combat") ? "combat"
+        : roomType.includes("trap") ? "trap" : "treasure");
+      const useScene = document.getElementById("room-use-scene");
+      if (useScene) useScene.hidden = !useType;
+      if (useType) {
+        const isSkill = useType === "skill-use";
+        setActionArt("room-use-image", "room-use-fallback",
+          isSkill ? payload.dataset.characterImage : payload.dataset.usedItemImage);
+        document.getElementById("room-use-name").textContent = isSkill
+          ? payload.dataset.characterName || "Hero"
+          : payload.dataset.usedItemName || "Item";
+      }
+      const heroName = payload.dataset.characterName || "Hero";
+      const roomName = payload.dataset.roomName || "Room";
+      const itemName = document.getElementById("room-action-item-name");
+      const itemCard = document.getElementById("room-action-item");
+      const legend = document.getElementById("room-action-legend");
+      const answer = document.getElementById("room-action-answer");
+      const effectName = document.getElementById("room-use-effect-name");
+      const consequence = document.getElementById("room-action-consequence");
+
+      document.getElementById("room-action-hero-name").textContent = heroName;
+      document.getElementById("room-action-room-name").textContent = roomName;
+      setActionArt("room-action-hero-image", "room-action-hero-fallback", payload.dataset.characterImage);
+      setActionArt("room-action-room-image", "room-action-room-fallback", payload.dataset.roomImage);
+      setActionArt("room-action-item-image", "room-action-item-fallback", payload.dataset.itemImage);
+      if (itemName) itemName.textContent = item || "Treasure";
+      if (itemCard) itemCard.hidden = !(success && item);
+      if (legend) legend.textContent = useType
+        ? useType === "skill-use" ? "Skill Used" : "Item Used"
+        : success
+        ? (isMimicReveal ? "Mimic revealed!" : kind === "treasure" && item ? "The party got a: " + item : "Success!")
+        : (isMimicReveal ? "Mimic ambush!" : "Failure!");
+      if (answer) {
+        const response = (payload.dataset.productionResponse || "").trim();
+        answer.textContent = response && payload.dataset.dieRoll
+          ? (payload.dataset.characterName || "Hero") + ': “' + response + '”'
+          : "";
+        answer.hidden = !answer.textContent;
+      }
+      if (effectName) {
+        effectName.textContent = useType === "skill-use" ? payload.dataset.skillName || "Skill"
+          : useType === "item-use" ? payload.dataset.usedItemName || "Item" : "";
+        effectName.hidden = !useType;
+      }
+      if (consequence) {
+        const consequenceText = useType ? getUseEffectText(payload)
+          : isMimicReveal
+          ? payload.dataset.mimicRevealText
+          : !success ? payload.dataset.failureText : "";
+        consequence.textContent = consequenceText || "";
+        consequence.hidden = !consequenceText;
+      }
+      showRoomResourceFeedback(payload, success, resourceSnapshot);
+
+      actionStage.querySelectorAll(".fr-room-action-shards i").forEach(function (shard) {
+        shard.replaceChildren();
+        if (payload.dataset.roomImage) {
+          const shardImage = document.createElement("img");
+          shardImage.src = payload.dataset.roomImage;
+          shardImage.alt = "";
+          shard.appendChild(shardImage);
+        }
+      });
+
+      actionStage.className = "fr-room-action-stage is-" + kind +
+        (success ? " is-success" : " is-failure") +
+        (isMimic ? " is-mimic" : "") +
+        (isMimicReveal ? " is-mimic-reveal" : "") +
+        (success && item ? " has-item" : "");
+      actionStage.hidden = false;
+      void actionStage.offsetWidth;
+      if (diceWrap) diceWrap.hidden = true;
+      if (title.textContent !== "Action unfolding...") actionFinalTitle = title.textContent;
+      title.textContent = "Action unfolding...";
+      closeButton.disabled = true;
+      closeButton.textContent = "Watch the result...";
+      requestAnimationFrame(function () {
+        actionStage.classList.add("is-playing");
+      });
+
+      window.clearTimeout(actionStageTimer);
+      window.clearTimeout(actionUnlockTimer);
+      if (actionCompletionTarget && actionCompletionHandler) {
+        actionCompletionTarget.removeEventListener("animationend", actionCompletionHandler);
+      }
+      function unlockResult() {
+        window.clearTimeout(actionStageTimer);
+        window.clearTimeout(actionUnlockTimer);
+        if (actionCompletionTarget && actionCompletionHandler) {
+          actionCompletionTarget.removeEventListener("animationend", actionCompletionHandler);
+        }
+        actionStage.classList.add("is-complete");
+        if (actionFinalTitle) title.textContent = actionFinalTitle;
+        closeButton.disabled = false;
+        closeButton.textContent = "Continue";
+      }
+      const mimicReward = isMimic && success && item;
+      actionCompletionTarget = mimicReward ? itemCard : legend;
+      const expectedAnimation = mimicReward ? "fr-action-item-rise" : "fr-action-legend";
+      actionCompletionHandler = function (event) {
+        if (event.target !== actionCompletionTarget || event.animationName !== expectedAnimation) return;
+        actionUnlockTimer = window.setTimeout(unlockResult, 800);
+      };
+      if (actionCompletionTarget) {
+        actionCompletionTarget.addEventListener("animationend", actionCompletionHandler);
+      }
+      actionStageTimer = window.setTimeout(unlockResult,
+        window.frDungeonMotionReduced()
+        ? presentationMs.reduced : (isMimic && success && item ? presentationMs.mimic : presentationMs.room));
     }
 
 function showAttemptAnimation(payload) {
@@ -413,6 +693,12 @@ function showAttemptAnimation(payload) {
   }
 
   sessionStorage.setItem(storageKey, "true");
+  closeButton.disabled = true;
+  closeButton.textContent = "Rolling...";
+  if (actionStage) {
+    actionStage.hidden = true;
+    actionStage.className = "fr-room-action-stage";
+  }
 
   const success = payload.dataset.success === "true";
   const dieRoll = payload.dataset.dieRoll;
@@ -423,6 +709,7 @@ function showAttemptAnimation(payload) {
     : buildFallbackBreakdown(rollBonus);
   const difficultyBreakdown = getDifficultyBreakdown("latest-attempt");
   const damageBreakdown = getDamageBreakdown("latest-attempt");
+  const resourceSnapshot = getAttemptResourceSnapshot();
   const finalTotal = payload.dataset.finalTotal;
   const resolvedTotal = finalTotal || String(Number(dieRoll || 0) + rollBonus);
   const difficulty = payload.dataset.difficulty;
@@ -454,8 +741,15 @@ function showAttemptAnimation(payload) {
     "is-success",
     "is-failure",
     "has-item",
-    "is-resolving-total"
+    "is-resolving-total",
+    "is-player-action",
+    "is-player-skill"
   );
+  void card.offsetWidth;
+  card.classList.add("is-player-action");
+  if (payload.dataset.actionType === "SKILL") {
+    card.classList.add("is-player-skill");
+  }
 
   diceWrap.classList.remove(
     "is-rolling",
@@ -509,12 +803,15 @@ function showAttemptAnimation(payload) {
       main.textContent = success ? "The action succeeded." : "The action failed.";
       detail.textContent = "No roll was needed.";
     }
+    main.textContent = payload.dataset.resultText || main.textContent;
 
     markRoomResult(success);
 
     if (damage > 0) {
       markCharacterDamage(characterId);
     }
+
+    playRoomActionScene(payload, success, item, resourceSnapshot);
 
     return;
   }
@@ -553,7 +850,7 @@ function showAttemptAnimation(payload) {
       showModifierChips(modifierList, rollBreakdown);
       main.textContent = "Modifiers change the result.";
     }
-  }, 650);
+  }, 500);
 
   window.setTimeout(function () {
     if (difficultyBreakdown.length) {
@@ -565,7 +862,7 @@ function showAttemptAnimation(payload) {
 
       main.textContent = "The room difficulty changes.";
     }
-  }, rollBreakdown.length ? 1250 : 650);
+  }, rollBreakdown.length ? 950 : 500);
 
   window.setTimeout(function () {
     const resolvedTotal = finalTotal || String(Number(dieRoll) + rollBonus);
@@ -579,21 +876,35 @@ function showAttemptAnimation(payload) {
     }
 
     main.textContent = `Final result: ${resolvedTotal}.`;
-  }, difficultyBreakdown.length ? 1850 : 1350);
+  }, difficultyBreakdown.length ? 1400 : 1000);
 
   window.setTimeout(function () {
     finishRollResult();
-  }, difficultyBreakdown.length ? 2650 : 2150);
+  }, difficultyBreakdown.length ? 2000 : 1650);
   } else {
     window.setTimeout(function () {
       finishRollResult();
-    }, 850);
+    }, 600);
   }
       }
-    }, 70);
+    }, 60);
+
+function getAttemptResourceSnapshot() {
+  const text = activeAttemptScripts && activeAttemptScripts["latest-attempt-resource-snapshot"] !== undefined
+    ? activeAttemptScripts["latest-attempt-resource-snapshot"]
+    : document.getElementById("latest-attempt-resource-snapshot")?.textContent;
+  try {
+    const snapshot = JSON.parse(text || "{}");
+    return snapshot && typeof snapshot === "object" && !Array.isArray(snapshot) ? snapshot : {};
+  } catch (error) {
+    return {};
+  }
+}
 
 function getRollBreakdown() {
-  const script = document.getElementById("latest-attempt-roll-breakdown");
+  const script = activeAttemptScripts && activeAttemptScripts["latest-attempt-roll-breakdown"] !== undefined
+    ? { textContent: activeAttemptScripts["latest-attempt-roll-breakdown"] }
+    : document.getElementById("latest-attempt-roll-breakdown");
 
   if (!script) {
     return [];
@@ -675,7 +986,9 @@ function showModifierChips(modifierList, breakdown) {
 }
 
 function getJsonArrayFromScript(id) {
-  const script = document.getElementById(id);
+  const script = activeAttemptScripts && activeAttemptScripts[id] !== undefined
+    ? { textContent: activeAttemptScripts[id] }
+    : document.getElementById(id);
 
   if (!script) {
     return [];
@@ -825,6 +1138,7 @@ function showDamageChips(row, list, breakdown, finalDamage) {
         ? "The action succeeded."
         : "The action failed.";
     }
+    main.textContent = payload.dataset.resultText || main.textContent;
 
     if (difficulty) {
       detail.textContent = `Final ${resolvedTotal} · Difficulty ${difficulty}`;
@@ -840,9 +1154,6 @@ function showDamageChips(row, list, breakdown, finalDamage) {
       damage
     );
 
-    main.textContent = damage > 0
-      ? "Shields reduced the damage."
-      : "The damage was fully blocked.";
   }, 450);
 }
 
@@ -861,6 +1172,7 @@ function showDamageChips(row, list, breakdown, finalDamage) {
     if (sequenceWrap) sequenceWrap.hidden = true;
     if (sequenceList) sequenceList.innerHTML = "";
     if (diceWrap) diceWrap.hidden = false;
+    playRoomActionScene(payload, success, item, resourceSnapshot);
   }
 }
 
@@ -925,6 +1237,7 @@ function showDamageChips(row, list, breakdown, finalDamage) {
 
     function restoreTextareas() {
       const textareas = document.querySelectorAll("#dungeon-live-panel textarea");
+      const lastResponse = document.getElementById("last-authored-response")?.dataset.response || "";
 
       textareas.forEach(function (textarea) {
         const key = getTextareaKey(textarea);
@@ -935,38 +1248,13 @@ function showDamageChips(row, list, breakdown, finalDamage) {
 
         const savedValue = sessionStorage.getItem(key);
 
-        if (savedValue !== null && textarea.value === "") {
-          textarea.value = savedValue;
-        }
-      });
-    }
-
-    function restoreTextareas() {
-      const textareas = document.querySelectorAll("#dungeon-live-panel textarea");
-
-      textareas.forEach(function (textarea) {
-        const key = getTextareaKey(textarea);
-
-        if (!key) {
-          return;
-        }
-
-        const savedValue = sessionStorage.getItem(key);
-
-        if (savedValue !== null && textarea.value === "") {
-          textarea.value = savedValue;
-        }
-      });
-    }
-
-    function clearSubmittedTextareas(form) {
-      const textareas = form.querySelectorAll("textarea");
-
-      textareas.forEach(function (textarea) {
-        const key = getTextareaKey(textarea);
-
-        if (key) {
+        if (savedValue !== null && lastResponse && savedValue.trim() === lastResponse.trim()) {
           sessionStorage.removeItem(key);
+          return;
+        }
+
+        if (savedValue !== null && textarea.value === "") {
+          textarea.value = savedValue;
         }
       });
     }
@@ -1032,8 +1320,6 @@ function showDamageChips(row, list, breakdown, finalDamage) {
       if (event.target && event.target.closest("#dungeon-live-panel")) {
         copyProductionResponseToForm(event.target);
 
-        clearSubmittedTextareas(event.target);
-
         document.body.classList.remove("fr-dungeon-input-active");
       }
     });
@@ -1052,11 +1338,7 @@ function showDamageChips(row, list, breakdown, finalDamage) {
         return;
       }
 
-      const rollOverlay = document.getElementById("roll-result-overlay");
-
-      if (rollOverlay && !rollOverlay.hidden) {
-        event.preventDefault();
-      }
+      // The cinematic lives outside the swapped panel; keep polling for later events.
     });
 
     document.body.addEventListener("htmx:beforeSwap", function (event) {
@@ -1070,7 +1352,10 @@ function showDamageChips(row, list, breakdown, finalDamage) {
 
       if (document.body.classList.contains("fr-dungeon-input-active")) {
         event.preventDefault();
+        return;
       }
+
+      // Never discard an authoritative update just because a result is visible.
     });
 
     document.addEventListener("DOMContentLoaded", restoreTextareas);
@@ -1085,14 +1370,55 @@ function showDamageChips(row, list, breakdown, finalDamage) {
   })();
 
     function checkForNewAttempt() {
-      const payload = getPayload();
+      const payloads = Array.from(document.querySelectorAll(".fr-attempt-animation-payload"));
+      if (!payloads.length) return;
+      const runId = payloads[0].dataset.runId;
+      const baselineKey = `fantasy_roles_attempt_baseline_${runId}`;
+      if (!sessionStorage.getItem(baselineKey)) {
+        payloads.slice(0, -1).forEach(function (payload) {
+          sessionStorage.setItem(`fantasy_roles_attempt_seen_${payload.dataset.attemptId}`, "true");
+        });
+        sessionStorage.setItem(baselineKey, "true");
+      }
+      payloads.forEach(function (payload) {
+        const id = payload.dataset.attemptId;
+        if (!id || queuedAttemptIds.has(id) ||
+            sessionStorage.getItem(`fantasy_roles_attempt_seen_${id}`)) return;
+        const prefix = payload.id === "latest-attempt-payload" ? "latest-attempt" : id;
+        const scripts = {};
+        ["roll-breakdown", "difficulty-breakdown", "damage-breakdown", "resource-snapshot"].forEach(function (kind) {
+          const script = document.getElementById(`${prefix}-${kind}`);
+          scripts[`latest-attempt-${kind}`] = script ? script.textContent :
+            (kind === "resource-snapshot" ? "{}" : "[]");
+        });
+        queuedAttemptIds.add(id);
+        attemptQueue.push({ payload: payload.cloneNode(true), scripts: scripts });
+      });
+      playNextAttempt();
+    }
 
-      if (!payload) {
+    function playNextAttempt() {
+      if (!overlay.hidden || !attemptQueue.length) return;
+      if (["room-story-overlay", "dungeon-event-overlay", "boss-turn-moment",
+           "boss-transformation-overlay", "boss-ending-overlay", "boss-reveal-overlay"].some(function (id) {
+        const other = document.getElementById(id);
+        return other && !other.hidden;
+      })) {
+        if (!attemptRetryScheduled) {
+          attemptRetryScheduled = true;
+          window.setTimeout(function () {
+            attemptRetryScheduled = false;
+            playNextAttempt();
+          }, 250);
+        }
         return;
       }
-
-      showAttemptAnimation(payload);
+      const next = attemptQueue.shift();
+      queuedAttemptIds.delete(next.payload.dataset.attemptId);
+      activeAttemptScripts = next.scripts;
+      showAttemptAnimation(next.payload);
     }
+
 
     closeButton.addEventListener("click", closeOverlay);
 
@@ -1108,6 +1434,68 @@ function showDamageChips(row, list, breakdown, finalDamage) {
     if (document.getElementById("dungeon-live-panel")) {
         checkForNewAttempt();
     }
+    });
+  })();
+</script>
+<script>
+  (function () {
+    function initRoomSkillPickers() {
+      document.querySelectorAll(".fr-room-skill-popover:not([data-picker-bound])").forEach(function (picker) {
+        const panel = picker.querySelector(".fr-room-skill-popover-panel");
+        if (!panel) return;
+        if (typeof panel.showPopover !== "function") {
+          panel.removeAttribute("popover");
+          return;
+        }
+        picker.dataset.pickerBound = "true";
+
+        picker.addEventListener("toggle", function () {
+          if (picker.open && !panel.matches(":popover-open")) panel.showPopover();
+          if (!picker.open && panel.matches(":popover-open")) panel.hidePopover();
+        });
+        panel.addEventListener("toggle", function () {
+          if (!panel.matches(":popover-open")) picker.open = false;
+        });
+        panel.querySelector(".fr-room-skill-close")?.addEventListener("click", function () {
+          picker.open = false;
+        });
+      });
+    }
+
+    function initBossSkillPickers() {
+      document.querySelectorAll(".fr-boss-skill-popover:not([data-picker-bound])").forEach(function (picker) {
+        const panel = picker.querySelector(".fr-boss-skill-popover-panel");
+        if (!panel) return;
+        if (typeof panel.showPopover !== "function") {
+          panel.removeAttribute("popover");
+          return;
+        }
+        picker.dataset.pickerBound = "true";
+
+        picker.addEventListener("toggle", function () {
+          if (picker.open && !panel.matches(":popover-open")) panel.showPopover();
+          if (!picker.open && panel.matches(":popover-open")) panel.hidePopover();
+        });
+        panel.addEventListener("toggle", function () {
+          if (!panel.matches(":popover-open")) picker.open = false;
+        });
+        panel.querySelector(".fr-boss-skill-close")?.addEventListener("click", function () {
+          picker.open = false;
+        });
+      });
+    }
+
+    function initSkillPickers() {
+      initRoomSkillPickers();
+      initBossSkillPickers();
+    }
+
+    document.addEventListener("DOMContentLoaded", initSkillPickers);
+    document.body.addEventListener("htmx:afterSettle", initSkillPickers);
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      const picker = document.querySelector(".fr-boss-skill-popover[open]");
+      if (picker && !picker.querySelector("dialog[open]")) picker.open = false;
     });
   })();
 </script>
@@ -1146,6 +1534,33 @@ function showDamageChips(row, list, breakdown, finalDamage) {
     function getMoment() {
       return document.getElementById("boss-turn-moment");
     }
+
+    function fitBossMoment() {
+      const moment = getMoment();
+      const card = moment?.querySelector(".fr-boss-turn-moment-card");
+      if (!card || moment.hidden) return;
+      card.style.zoom = "";
+      const width = window.innerWidth - 24;
+      const height = window.innerHeight - 24;
+      const factor = Math.min(1, width / (card.scrollWidth + 2), height / (card.scrollHeight + 2));
+      card.style.zoom = String(factor);
+    }
+
+    function closeBossTurnMoment() {
+      const moment = getMoment();
+      const button = document.getElementById("boss-turn-moment-close");
+      if (!moment || moment.hidden || button?.disabled) return;
+      moment.classList.remove("is-showing");
+      window.setTimeout(function () {
+        moment.hidden = true;
+        moment.setAttribute("hidden", "");
+        document.getElementById("boss-turn-targets")?.classList.remove("is-playing");
+        bossMomentIsShowing = false;
+      }, 220);
+    }
+
+    document.getElementById("boss-turn-moment-close")?.addEventListener("click", closeBossTurnMoment);
+    window.addEventListener("resize", fitBossMoment);
 
     function isOpen(id) {
       const element = document.getElementById(id);
@@ -1219,17 +1634,23 @@ function showDamageChips(row, list, breakdown, finalDamage) {
           document
             .querySelectorAll(
               `.fr-boss-roster-row[data-character-id="${id}"], ` +
-              `.fr-party-turn-member[data-character-id="${id}"]`
+              `.fr-party-turn-member[data-character-id="${id}"], ` +
+              `.fr-party-turn-mobile-card[data-character-id="${id}"]`
             )
-            .forEach((element) => elements.push(element));
+            .forEach((element) => {
+              if (element.getClientRects().length) elements.push(element);
+            });
         });
       } else {
         document
           .querySelectorAll(
             ".fr-boss-roster-row[data-character-id]:not(.is-defeated), " +
-            ".fr-party-turn-member[data-character-id]"
+            ".fr-party-turn-member[data-character-id], " +
+            ".fr-party-turn-mobile-card[data-character-id]"
           )
-          .forEach((element) => elements.push(element));
+          .forEach((element) => {
+            if (element.getClientRects().length) elements.push(element);
+          });
       }
 
       return [...new Set(elements)];
@@ -1343,6 +1764,7 @@ function appendMomentMetaPill(text, className) {
     pill.style.transition = "opacity 280ms ease, transform 280ms ease";
     pill.style.opacity = "1";
     pill.style.transform = "translateY(0) scale(1)";
+    fitBossMoment();
   });
 }
 
@@ -1354,6 +1776,98 @@ function getBossDamageBreakdownRaw() {
   }
 
   return helpers.getJsonArrayFromScript("latest-boss-log-damage-breakdown");
+}
+
+function getBossTargetOutcomes() {
+  const helpers = window.frRollVisualHelpers;
+  return helpers ? helpers.getJsonArrayFromScript("latest-boss-log-target-outcomes") : [];
+}
+
+function prepareBossTargetOutcomes(outcomes) {
+  const container = document.getElementById("boss-turn-targets");
+  if (!container) return;
+  container.replaceChildren();
+  container.hidden = true;
+
+  outcomes.forEach(function (outcome) {
+    const roster = document.querySelector(
+      `.fr-boss-roster-row[data-character-id="${outcome.character_id}"]`
+    );
+    if (!roster) return;
+    const before = Number(outcome.life_before || 0);
+    const after = Number(outcome.life_after || 0);
+    const maximum = Math.max(1, Number(outcome.max_life || 1));
+    const name = roster.dataset.characterName || "Hero";
+    const card = document.createElement("article");
+    card.className = "fr-boss-turn-target";
+    if (after < before) card.classList.add("is-damaged");
+    if (after <= 0) card.classList.add("is-defeated");
+
+    const portrait = document.createElement("div");
+    portrait.className = "fr-boss-turn-target-portrait";
+    const source = roster.querySelector(".fr-boss-roster-thumb img");
+    if (source) {
+      const image = document.createElement("img");
+      image.src = source.src;
+      image.alt = name;
+      portrait.appendChild(image);
+    } else {
+      const fallback = document.createElement("span");
+      fallback.textContent = name.charAt(0);
+      portrait.appendChild(fallback);
+    }
+
+    const details = document.createElement("div");
+    details.className = "fr-boss-turn-target-details";
+    const heading = document.createElement("strong");
+    heading.textContent = name;
+    const values = document.createElement("span");
+    values.className = "fr-boss-turn-target-values";
+    values.textContent = before + "/" + maximum + " → " + after + "/" + maximum + " HP";
+    const track = document.createElement("div");
+    track.className = "fr-boss-turn-target-track";
+    const fill = document.createElement("span");
+    fill.className = "fr-boss-turn-target-fill";
+    fill.style.width = (Math.min(maximum, before) / maximum * 100) + "%";
+    fill.dataset.afterWidth = (Math.min(maximum, after) / maximum * 100) + "%";
+    track.appendChild(fill);
+    details.append(heading, values, track);
+
+    const statuses = document.createElement("div");
+    statuses.className = "fr-boss-turn-target-statuses";
+    (outcome.statuses || []).forEach(function (status) {
+      const badge = document.createElement("span");
+      badge.className = "fr-combat-chip is-" + (status.type || "neutral");
+      if (status.is_new) badge.classList.add("is-new-status");
+      badge.title = status.title || status.label || "";
+      const icon = document.createElement("span");
+      icon.className = "fr-combat-chip-icon";
+      icon.textContent = status.icon || "◆";
+      const label = document.createElement("span");
+      label.className = "fr-combat-chip-label";
+      label.textContent = status.label || "Status";
+      badge.append(icon, label);
+      statuses.appendChild(badge);
+    });
+    details.appendChild(statuses);
+    card.append(portrait, details);
+    container.appendChild(card);
+  });
+}
+
+function animateBossTargetOutcomes() {
+  const container = document.getElementById("boss-turn-targets");
+  if (!container || !container.childElementCount) return;
+  container.hidden = false;
+  fitBossMoment();
+  requestAnimationFrame(function () {
+    container.classList.add("is-playing");
+    window.setTimeout(function () {
+      container.querySelectorAll(".fr-boss-turn-target-fill").forEach(function (fill) {
+        fill.style.width = fill.dataset.afterWidth;
+      });
+    }, 120);
+  });
 }
 
 function getBreakdownValue(effect) {
@@ -1507,6 +2021,10 @@ function playBossMomentSequence(sequence, afterSequence) {
       effect.textContent = resultText || bossName + " uses " + abilityName + ".";
 
       const damageBreakdown = getBossDamageBreakdownRaw();
+      const targetOutcomes = getBossTargetOutcomes();
+      prepareBossTargetOutcomes(targetOutcomes);
+      const continueButton = document.getElementById("boss-turn-moment-close");
+      if (continueButton) continueButton.disabled = true;
 
       const momentSequence = buildBossMomentSequence({
         dieRoll: dieRoll,
@@ -1517,34 +2035,34 @@ function playBossMomentSequence(sequence, afterSequence) {
       });
 
       playBossMomentSequence(momentSequence, function () {
-        showBossDamageIndicators(payload);
+        if (targetOutcomes.length) animateBossTargetOutcomes();
+        else showBossDamageIndicators(payload);
+        window.setTimeout(function () {
+          if (continueButton) continueButton.disabled = false;
+          fitBossMoment();
+        }, targetOutcomes.length ? 1400 : 500);
       });
       bossMomentIsShowing = true;
 
       moment.hidden = false;
       moment.removeAttribute("hidden");
+      fitBossMoment();
+
+      const bossCard = document.querySelector("[data-boss-card]");
+      if (bossCard) {
+        bossCard.classList.remove("is-boss-striking");
+        void bossCard.offsetWidth;
+        bossCard.classList.add("is-boss-striking");
+        window.setTimeout(function () {
+          bossCard.classList.remove("is-boss-striking");
+        }, 2000);
+      }
 
       requestAnimationFrame(function () {
         moment.classList.add("is-showing");
       });
 
       markBossLogSeen(logId);
-
-      
-      const closeDelay = Math.max(
-  3600,
-  1900 + (momentSequence.length * 520)
-);
-
-window.setTimeout(function () {
-  moment.classList.remove("is-showing");
-
-  window.setTimeout(function () {
-    moment.hidden = true;
-    moment.setAttribute("hidden", "");
-    bossMomentIsShowing = false;
-  }, 260);
-}, closeDelay);
 
       return true;
     }
@@ -1607,18 +2125,6 @@ window.setTimeout(function () {
     window.addEventListener("fr:boss-player-animation-advanced", function () {
       const timing = getBossAnimationTiming();
       scheduleBossLogCheck(timing.afterPlayerAnimationDelay);
-    });
-
-    document.body.addEventListener("htmx:beforeRequest", function (event) {
-      const requestElement = event.detail && event.detail.elt
-        ? event.detail.elt
-        : event.target;
-
-      if (!requestElement || requestElement.id !== "dungeon-live-panel") return;
-
-      if (bossMomentIsShowing) {
-        event.preventDefault();
-      }
     });
 
     window.frBossAttackDebug = {
@@ -1793,6 +2299,11 @@ window.setTimeout(function () {
       return false;
     }
 
+    // The roll overlay already presents the reveal and its consequence.
+    if (sessionStorage.getItem("fantasy_roles_attempt_seen_" + attemptId)) {
+      return false;
+    }
+
     const storageKey = MIMIC_REVEAL_SEEN_PREFIX + attemptId;
 
     if (sessionStorage.getItem(storageKey) === "true") {
@@ -1837,6 +2348,11 @@ window.setTimeout(function () {
       const attemptId = payload.dataset.attemptId;
 
       if (!attemptId) {
+        return false;
+      }
+
+      // Failure text and resource loss are shown inside the roll overlay.
+      if (sessionStorage.getItem("fantasy_roles_attempt_seen_" + attemptId)) {
         return false;
       }
 
@@ -1914,18 +2430,6 @@ document.addEventListener("DOMContentLoaded", function () {
 document.body.addEventListener("htmx:afterSettle", function () {
   scheduleRoomStoryCheck(500);
 });
-
-    document.body.addEventListener("htmx:beforeRequest", function (event) {
-      const requestElement = event.detail && event.detail.elt
-        ? event.detail.elt
-        : event.target;
-
-      if (!requestElement || requestElement.id !== "dungeon-live-panel") return;
-
-      if (isOpen("room-story-overlay")) {
-        event.preventDefault();
-      }
-    });
 
     window.frRoomStoryDebug = {
       checkRoomEntry,
@@ -2116,6 +2620,8 @@ document.body.addEventListener("htmx:afterSettle", function () {
 
     function pulseRealHero(characterId, className) {
       const realHero = document.querySelector(
+        `.fr-dungeon-room-side .fr-party-turn-mobile-card[data-character-id="${characterId}"]`
+      ) || document.querySelector(
         `.fr-party-turn-member[data-character-id="${characterId}"]`
       );
 
@@ -2181,7 +2687,7 @@ document.body.addEventListener("htmx:afterSettle", function () {
         return false;
       }
 
-      card.classList.remove("is-damage", "is-cleared", "is-skill");
+      card.classList.remove("is-damage", "is-cleared", "is-skill", "is-player-hit");
       card.classList.add("is-" + options.type);
 
       kicker.textContent = options.kicker || "Dungeon Event";
@@ -2397,6 +2903,11 @@ document.body.addEventListener("htmx:afterSettle", function () {
         return false;
       }
 
+      // Skill cost, damage, and room completion now share the roll overlay.
+      if (sessionStorage.getItem("fantasy_roles_attempt_seen_" + attemptId)) {
+        return false;
+      }
+
       const actionType = payload.dataset.actionType;
       const damage = Number(payload.dataset.damage || 0);
       const success = payload.dataset.success === "true";
@@ -2464,18 +2975,6 @@ document.body.addEventListener("htmx:afterSettle", function () {
 
     document.body.addEventListener("htmx:afterSettle", function () {
       scheduleLatestAttemptEventCheck(800);
-    });
-
-    document.body.addEventListener("htmx:beforeRequest", function (event) {
-      const requestElement = event.detail && event.detail.elt
-        ? event.detail.elt
-        : event.target;
-
-      if (!requestElement || requestElement.id !== "dungeon-live-panel") return;
-
-      if (isOpen("dungeon-event-overlay")) {
-        event.preventDefault();
-      }
     });
 
     window.frDungeonEventDebug = {
@@ -2782,6 +3281,13 @@ document.body.addEventListener("htmx:afterSettle", function () {
         payload.dataset.bossImage,
         bossName
       );
+      const revealBoss = document.getElementById("boss-reveal-boss");
+      if (revealBoss && payload.dataset.bossImage) {
+        revealBoss.style.setProperty(
+          "--reveal-boss-art",
+          `url("${payload.dataset.bossImage.replace(/"/g, "%22")}")`
+        );
+      }
 
       document.getElementById("boss-reveal-boss-name").textContent = bossName;
       document.getElementById("boss-reveal-text").textContent =
@@ -3018,6 +3524,15 @@ document.body.addEventListener("htmx:afterSettle", function () {
     }
 
     function restoreBossLogState() {
+      const logs = Array.from(document.querySelectorAll("#fr-boss-log-details"));
+      const livePanel = document.getElementById("dungeon-live-panel");
+      const currentLog = logs.filter(function (log) {
+        return livePanel && livePanel.contains(log);
+      }).pop() || logs[logs.length - 1];
+      logs.forEach(function (log) {
+        if (log !== currentLog) log.remove();
+      });
+
       const log = getBossLog();
 
       if (!log) return;
@@ -3059,7 +3574,6 @@ document.body.addEventListener("htmx:afterSettle", function () {
 
       if (bossLogIsOpen()) {
         saveBossLogState();
-        event.preventDefault();
       }
     });
 
@@ -3114,6 +3628,70 @@ document.body.addEventListener("htmx:afterSettle", function () {
 
     function wasSeen(logId) {
       return sessionStorage.getItem(BOSS_TRANSFORM_SEEN_PREFIX + logId) === "true";
+    }
+
+    function syncBossForm() {
+      const payload = getPayload();
+      const board = document.querySelector(".fr-boss-encounter-stage");
+      if (!payload || !board) return;
+
+      const pending = !wasSeen(payload.dataset.logId) || transformationIsShowing;
+      const art = board.querySelector("[data-boss-card] .fr-boss-cinematic-art img");
+      const nameplate = board.querySelector(".fr-boss-nameplate-asset");
+      const fallback = board.querySelector(".fr-boss-nameplate-fallback-v2");
+      const hp = board.querySelector(".fr-boss-hp-fill-v2");
+      const lifeFrame = board.querySelector(".fr-boss-life-frame-v2");
+
+      if (pending && !board.dataset.pendingBossForm) {
+        board.dataset.pendingBossForm = "true";
+        board.classList.remove("fr-boss-phase-rage");
+        if (art) {
+          art.dataset.rageSrc = art.getAttribute("src") || "";
+          art.dataset.rageAlt = art.alt;
+        }
+        if (nameplate) {
+          nameplate.dataset.rageSrc = nameplate.getAttribute("src") || "";
+          nameplate.dataset.rageAlt = nameplate.alt;
+        }
+        if (fallback) fallback.dataset.rageName = fallback.textContent;
+        if (hp) hp.dataset.ragePercent = hp.style.getPropertyValue("--boss-hp-percent");
+        if (lifeFrame) lifeFrame.dataset.rageLabel = lifeFrame.getAttribute("aria-label") || "";
+
+        if (art && payload.dataset.normalImage) {
+          art.src = payload.dataset.normalImage;
+          art.parentElement.style.setProperty("--boss-art", `url("${art.src.replace(/"/g, "%22")}")`);
+          art.alt = payload.dataset.bossNormalName || "";
+        }
+        if (nameplate && payload.dataset.normalNameplate) {
+          nameplate.hidden = false;
+          nameplate.src = payload.dataset.normalNameplate;
+          nameplate.alt = (payload.dataset.bossNormalName || "The Boss") + " nameplate";
+        }
+        if (fallback) fallback.textContent = payload.dataset.bossNormalName || "The Boss";
+        const normalMax = Number(payload.dataset.normalMaxLife) || 1;
+        const currentLife = Number(payload.dataset.currentLife) || 0;
+        if (hp) hp.style.setProperty("--boss-hp-percent", Math.min(100, currentLife / normalMax * 100) + "%");
+        if (lifeFrame) lifeFrame.setAttribute("aria-label", "Boss life " + currentLife + " out of " + normalMax);
+      } else if (!pending && board.dataset.pendingBossForm) {
+        board.classList.add("fr-boss-phase-rage");
+        if (art && art.dataset.rageSrc) {
+          art.src = art.dataset.rageSrc;
+          art.parentElement.style.setProperty("--boss-art", `url("${art.src.replace(/"/g, "%22")}")`);
+          art.alt = art.dataset.rageAlt;
+        }
+        if (nameplate) {
+          nameplate.src = nameplate.dataset.rageSrc;
+          nameplate.alt = nameplate.dataset.rageAlt;
+          nameplate.hidden = false;
+        }
+        if (fallback) {
+          fallback.textContent = fallback.dataset.rageName;
+          fallback.hidden = true;
+        }
+        if (hp) hp.style.setProperty("--boss-hp-percent", hp.dataset.ragePercent);
+        if (lifeFrame) lifeFrame.setAttribute("aria-label", lifeFrame.dataset.rageLabel);
+        delete board.dataset.pendingBossForm;
+      }
     }
 
     function transformationIsComplete() {
@@ -3265,7 +3843,7 @@ document.body.addEventListener("htmx:afterSettle", function () {
       createShards(payload.dataset.normalImage || payload.dataset.rageImage);
 
       transformationIsShowing = true;
-      markSeen(logId);
+      syncBossForm();
 
       overlay.classList.remove("is-showing", "is-shattering", "is-revealed");
       overlay.hidden = false;
@@ -3278,13 +3856,15 @@ document.body.addEventListener("htmx:afterSettle", function () {
         overlay.classList.add("is-showing");
       });
 
+      const reducedMotion = window.frDungeonMotionReduced();
+
       window.setTimeout(function () {
-        overlay.classList.add("is-shattering");
-      }, 850);
+        if (!reducedMotion) overlay.classList.add("is-shattering");
+      }, reducedMotion ? 0 : 850);
 
       window.setTimeout(function () {
         overlay.classList.add("is-revealed");
-      }, 1450);
+      }, reducedMotion ? 0 : 1450);
 
       window.setTimeout(function () {
         overlay.classList.remove("is-showing");
@@ -3297,13 +3877,15 @@ document.body.addEventListener("htmx:afterSettle", function () {
           document.body.classList.remove("fr-modal-open");
           document.documentElement.classList.remove("fr-modal-open");
 
+          markSeen(logId);
           transformationIsShowing = false;
+          syncBossForm();
 
           window.dispatchEvent(
             new CustomEvent("fr:boss-transformation-finished")
           );
         }, 280);
-      }, 4600);
+      }, reducedMotion ? 2500 : 3700);
 
       return true;
     }
@@ -3319,27 +3901,17 @@ document.body.addEventListener("htmx:afterSettle", function () {
     }
 
     document.addEventListener("DOMContentLoaded", function () {
+      syncBossForm();
       scheduleBossTransformationCheck(900);
     });
 
     document.body.addEventListener("htmx:afterSettle", function () {
+      syncBossForm();
       scheduleBossTransformationCheck(900);
     });
 
     window.addEventListener("fr:boss-player-animation-advanced", function () {
       scheduleBossTransformationCheck(450);
-    });
-
-    document.body.addEventListener("htmx:beforeRequest", function (event) {
-      const requestElement = event.detail && event.detail.elt
-        ? event.detail.elt
-        : event.target;
-
-      if (!requestElement || requestElement.id !== "dungeon-live-panel") return;
-
-      if (transformationIsShowing) {
-        event.preventDefault();
-      }
     });
 
     window.frBossTransformationGate = {
@@ -3365,6 +3937,7 @@ document.body.addEventListener("htmx:afterSettle", function () {
   (function () {
     const BOSS_PLAYER_ROLL_SEEN_PREFIX = "fantasy_roles_boss_player_roll_seen_";
     const BOSS_PLAYER_EVENT_SEEN_PREFIX = "fantasy_roles_boss_player_event_seen_";
+    const bossHitSeen = new Set();
     
     function isOpen(id) {
       const element = document.getElementById(id);
@@ -3379,7 +3952,8 @@ document.body.addEventListener("htmx:afterSettle", function () {
         isOpen("dungeon-event-overlay") ||
         isOpen("boss-reveal-overlay") ||
         isOpen("boss-battle-intro-overlay") ||
-        isOpen("boss-transformation-overlay") 
+        isOpen("boss-transformation-overlay") ||
+        isOpen("boss-item-use-overlay")
       );
     }
 
@@ -3492,20 +4066,31 @@ document.body.addEventListener("htmx:afterSettle", function () {
       requestAnimationFrame(step);
     }
 
-    function pulseBossPanel() {
+    function pulseBossPanel(logId) {
+      if (logId && bossHitSeen.has(logId)) return;
+      if (logId) bossHitSeen.add(logId);
       const bossPanel = document.querySelector(
         ".fr-boss-encounter-panel, .fr-boss-board-panel, .fr-boss-card, .fr-panel"
       );
 
-      if (!bossPanel) return;
-
-      bossPanel.classList.remove("is-boss-damage-pulse");
-      void bossPanel.offsetWidth;
-      bossPanel.classList.add("is-boss-damage-pulse");
-
-      window.setTimeout(function () {
+      if (bossPanel) {
         bossPanel.classList.remove("is-boss-damage-pulse");
-      }, 1200);
+        void bossPanel.offsetWidth;
+        bossPanel.classList.add("is-boss-damage-pulse");
+        window.setTimeout(function () {
+          bossPanel.classList.remove("is-boss-damage-pulse");
+        }, 1200);
+      }
+
+      const bossCard = document.querySelector("[data-boss-card]");
+      if (bossCard) {
+        bossCard.classList.remove("is-boss-hurt");
+        void bossCard.offsetWidth;
+        bossCard.classList.add("is-boss-hurt");
+        window.setTimeout(function () {
+          bossCard.classList.remove("is-boss-hurt");
+        }, 900);
+      }
     }
 
   function getBossPlayerRollSequence() {
@@ -3695,8 +4280,15 @@ function showBossPlayerDamageChips(row, list, breakdown) {
     "is-success",
     "is-failure",
     "has-item",
-    "is-resolving-total"
+    "is-resolving-total",
+    "is-player-action",
+    "is-player-skill"
   );
+  void parts.card.offsetWidth;
+  parts.card.classList.add("is-player-action");
+  if (actionType === "BOSS_SKILL") {
+    parts.card.classList.add("is-player-skill");
+  }
 
   parts.diceWrap.classList.remove(
     "is-rolling",
@@ -3894,7 +4486,7 @@ function showBossPlayerDamageChips(row, list, breakdown) {
     );
 
     if (damageToBoss > 0) {
-      pulseBossPanel();
+      pulseBossPanel(payload.dataset.logId);
     }
     window.setTimeout(function () {
       parts.diceWrap.classList.remove(
@@ -4042,11 +4634,42 @@ function showBossPlayerDamageChips(row, list, breakdown) {
       const damageToBoss = Number(payload.dataset.damageToBoss || 0);
       const damageToPlayers = Number(payload.dataset.damageToPlayers || 0);
       const healing = Number(payload.dataset.healing || 0);
-      const bossName = payload.dataset.bossName || "The Boss";
+      const isBossMiss = payload.dataset.success === "false" && damageToBoss <= 0;
+      const transformation = document.getElementById("boss-transformation-payload");
+      const thresholdHit = transformation &&
+        Number(transformation.dataset.logId) > Number(payload.dataset.logId);
+      const bossName = thresholdHit
+        ? transformation.dataset.bossNormalName || "The Boss"
+        : payload.dataset.bossName || "The Boss";
 
-      card.classList.remove("is-damage", "is-cleared", "is-skill");
+      card.classList.remove("is-damage", "is-cleared", "is-skill", "is-player-hit", "is-boss-failure");
+      card.classList.toggle("is-boss-hit", damageToBoss > 0);
+      void card.offsetWidth;
+      if (isBossMiss) {
+        card.classList.add("is-boss-failure");
+        setBossSkillBanner("");
+        title.textContent = "Attack missed";
+        text.textContent = "";
+        snapshot.replaceChildren();
+        const portrait = document.createElement("div");
+        portrait.className = "fr-boss-failure-portrait";
+        const art = document.querySelector("[data-boss-card] .fr-boss-cinematic-art img, [data-boss-card] .fr-boss-cinematic-art span");
+        if (art) {
+          const image = art.cloneNode(true);
+          if (image.tagName === "IMG") image.alt = bossName;
+          portrait.appendChild(image);
+        }
+        snapshot.appendChild(portrait);
+        const legend = document.createElement("strong");
+        legend.className = "fr-boss-failure-legend";
+        legend.textContent = "ATTACK MISSED";
+        snapshot.appendChild(legend);
+        setBossEventMeta([]);
+      } else if (damageToBoss > 0) {
+        card.classList.add("is-player-hit");
+      }
 
-      if (actionType === "BOSS_SKILL") {
+      if (!isBossMiss && actionType === "BOSS_SKILL") {
         card.classList.add("is-skill");
         setBossSkillBanner(skillName);
       } else {
@@ -4062,7 +4685,9 @@ function showBossPlayerDamageChips(row, list, breakdown) {
         );
 
         const bossAfter = Number(payload.dataset.bossCurrentLife || 0);
-        const bossMax = Number(payload.dataset.bossMaxLife || 0);
+        const bossMax = Number(thresholdHit
+          ? payload.dataset.bossNormalMaxLife
+          : payload.dataset.bossMaxLife) || 1;
         const bossBefore = Math.min(bossMax, bossAfter + damageToBoss);
 
         snapshot.innerHTML = `
@@ -4075,6 +4700,17 @@ function showBossPlayerDamageChips(row, list, breakdown) {
             <p>${bossBefore}/${bossMax} → ${bossAfter}/${bossMax}</p>
           </div>
         `;
+        const bossArt = thresholdHit && transformation.dataset.normalImage
+          ? Object.assign(document.createElement("img"), { src: transformation.dataset.normalImage })
+          : document.querySelector("[data-boss-card] .fr-boss-cinematic-art img, [data-boss-card] .fr-boss-cinematic-art span");
+        const hitCard = snapshot.querySelector(".fr-boss-event-hp");
+        if (bossArt && hitCard) {
+          const art = bossArt.cloneNode(true);
+          art.className = "fr-boss-hit-art";
+          art.setAttribute("aria-hidden", "true");
+          if (art.tagName === "IMG") art.alt = "";
+          hitCard.prepend(art);
+        }
 
         window.setTimeout(function () {
           const fill = snapshot.querySelector(".fr-boss-event-hp-fill");
@@ -4086,7 +4722,7 @@ function showBossPlayerDamageChips(row, list, breakdown) {
             );
           }
 
-          pulseBossPanel();
+          pulseBossPanel(payload.dataset.logId);
         }, 350);
 
         setBossEventMeta([
@@ -4094,7 +4730,7 @@ function showBossPlayerDamageChips(row, list, breakdown) {
           "Boss HP: " + bossBefore + " → " + bossAfter,
         ]);
 
-      } else {
+      } else if (!isBossMiss) {
         title.textContent = skillName || "Boss action resolved";
         text.textContent = payload.dataset.resultText || "The action resolves.";
 
@@ -4136,6 +4772,11 @@ function showBossPlayerDamageChips(row, list, breakdown) {
 
       overlay.hidden = false;
       overlay.removeAttribute("hidden");
+      if (damageToBoss > 0) {
+        requestAnimationFrame(function () {
+          snapshot.querySelector(".fr-boss-event-hp")?.classList.add("is-boss-hurt");
+        });
+      }
 
       document.body.classList.add("fr-modal-open");
       document.documentElement.classList.add("fr-modal-open");
@@ -4147,6 +4788,57 @@ function showBossPlayerDamageChips(row, list, breakdown) {
       return true;
     }
 
+    function showBossItemUse(payload) {
+      if (anotherOverlayIsOpen()) return false;
+      const logId = payload.dataset.logId;
+      const key = BOSS_PLAYER_EVENT_SEEN_PREFIX + logId;
+      const overlay = document.getElementById("boss-item-use-overlay");
+      if (!logId || !overlay || sessionStorage.getItem(key) === "true") return false;
+
+      const image = document.getElementById("boss-item-use-image");
+      const fallback = document.getElementById("boss-item-use-fallback");
+      const itemName = payload.dataset.itemName || "Item";
+      const imageUrl = payload.dataset.itemImage || "";
+      image.hidden = !imageUrl;
+      fallback.hidden = !!imageUrl;
+      if (imageUrl) {
+        image.src = imageUrl;
+        image.alt = itemName;
+      } else {
+        image.removeAttribute("src");
+      }
+      document.getElementById("boss-item-use-name").textContent = itemName;
+      const resultText = (payload.dataset.resultText || "").trim();
+      const effect = resultText.replace(/^[^.]*\.\s*/, "");
+      document.getElementById("boss-item-use-effect").textContent = effect || resultText;
+
+      const resources = document.getElementById("boss-item-use-resources");
+      resources.replaceChildren();
+      const healing = Number(payload.dataset.healing || 0);
+      const apMatch = resultText.match(/recovered\s+(\d+)\s+(?:total\s+)?AP/i);
+      const apRestored = apMatch ? Number(apMatch[1]) : 0;
+      [["HP", healing], ["AP", apRestored]].forEach(function (entry) {
+        if (entry[1] <= 0) return;
+        const chip = document.createElement("strong");
+        chip.className = "fr-boss-item-use-resource";
+        chip.textContent = "+" + entry[1] + " " + entry[0];
+        resources.appendChild(chip);
+      });
+
+      overlay.hidden = false;
+      overlay.classList.remove("is-playing");
+      void overlay.offsetWidth;
+      requestAnimationFrame(function () { overlay.classList.add("is-playing"); });
+      const closeButton = document.getElementById("boss-item-use-close");
+      closeButton.disabled = true;
+      window.setTimeout(function () { closeButton.disabled = false; },
+        window.frDungeonMotionReduced() ? 100 : 1800);
+      document.body.classList.add("fr-modal-open");
+      document.documentElement.classList.add("fr-modal-open");
+      sessionStorage.setItem(key, "true");
+      return true;
+    }
+
     function checkBossPlayerLog() {
       const payload = getPayload();
 
@@ -4154,6 +4846,10 @@ function showBossPlayerDamageChips(row, list, breakdown) {
 
       if (showBossPlayerRoll(payload)) {
         return true;
+      }
+
+      if (payload.dataset.actionType === "ITEM_USE") {
+        return showBossItemUse(payload);
       }
 
       return showBossPlayerEvent(payload);
@@ -4185,6 +4881,14 @@ function showBossPlayerDamageChips(row, list, breakdown) {
       scheduleBossPlayerLogCheck(300);
       notifyBossPlayerAnimationAdvanced();
     }, 350);
+  }
+  if (event.target && event.target.id === "boss-item-use-close") {
+    const overlay = document.getElementById("boss-item-use-overlay");
+    overlay.hidden = true;
+    overlay.classList.remove("is-playing");
+    document.body.classList.remove("fr-modal-open");
+    document.documentElement.classList.remove("fr-modal-open");
+    notifyBossPlayerAnimationAdvanced();
   }
 });
 
@@ -4221,6 +4925,11 @@ function latestPlayerPayloadNeedsEvent(payload) {
   const healing = Number(payload.dataset.healing || 0);
 
   if (actionType === "BOSS_SKILL" && skillName) {
+    return true;
+  }
+
+  if (actionType === "ITEM_USE" ||
+      (actionType !== "PASS" && payload.dataset.success === "false")) {
     return true;
   }
 
@@ -4298,6 +5007,29 @@ window.frBossPlayerEventDebug = {
 (function () {
   const BOSS_ENDING_SEEN_PREFIX = "fr_boss_ending_seen_";
   let endingIsShowing = false;
+  let preludeIsShowing = false;
+  let endingCheckTimer = null;
+  let focusBeforeEnding = null;
+
+  function keepFocusInEnding(event) {
+    const overlay = getBossEndingOverlay();
+    if (!overlay || overlay.hidden || event.key !== "Tab") return;
+    const closeButton = document.getElementById("boss-ending-close");
+    event.preventDefault();
+    (closeButton && !closeButton.hidden
+      ? closeButton
+      : document.getElementById("boss-ending-title")).focus();
+  }
+
+  document.addEventListener("keydown", keepFocusInEnding);
+  document.addEventListener("focusin", function (event) {
+    const overlay = getBossEndingOverlay();
+    if (!overlay || overlay.hidden || overlay.contains(event.target)) return;
+    const closeButton = document.getElementById("boss-ending-close");
+    (closeButton && !closeButton.hidden
+      ? closeButton
+      : document.getElementById("boss-ending-title")).focus();
+  });
 
   function getBossEndingPayload() {
     return document.getElementById("boss-ending-payload");
@@ -4305,6 +5037,76 @@ window.frBossPlayerEventDebug = {
 
   function getBossEndingOverlay() {
     return document.getElementById("boss-ending-overlay");
+  }
+
+  function anotherBossAnimationIsOpen() {
+    return ["roll-result-overlay", "dungeon-event-overlay", "boss-item-use-overlay",
+      "boss-attack-overlay", "boss-turn-moment", "boss-transformation-overlay",
+      "boss-battle-intro-overlay"].some(function (id) {
+      const element = document.getElementById(id);
+      return element && !element.hidden;
+    });
+  }
+
+  function buildOutcomePortrait(container, imageUrl, name, className) {
+    const portrait = document.createElement("div");
+    portrait.className = className;
+    if (imageUrl) {
+      const image = document.createElement("img");
+      image.src = imageUrl;
+      image.alt = name;
+      portrait.appendChild(image);
+    } else {
+      const fallback = document.createElement("span");
+      fallback.textContent = (name || "?").charAt(0);
+      portrait.appendChild(fallback);
+    }
+    const label = document.createElement("strong");
+    label.textContent = name;
+    portrait.appendChild(label);
+    container.appendChild(portrait);
+  }
+
+  function showBossOutcomePrelude(payload) {
+    const overlay = document.getElementById("boss-outcome-prelude");
+    const party = document.getElementById("boss-outcome-party");
+    const boss = document.getElementById("boss-outcome-boss");
+    if (!overlay || !party || !boss) return showBossEndingOverlayFromPayload(payload);
+
+    preludeIsShowing = true;
+    party.replaceChildren();
+    boss.replaceChildren();
+    payload.querySelectorAll("[data-outcome-hero]").forEach(function (hero) {
+      buildOutcomePortrait(
+        party,
+        hero.dataset.portraitUrl,
+        hero.dataset.characterName || "Hero",
+        "fr-boss-outcome-hero"
+      );
+    });
+    if (!party.childElementCount) buildOutcomePortrait(party, "", "Party", "fr-boss-outcome-hero");
+    buildOutcomePortrait(boss,
+      payload.dataset.bossPortraitUrl || document.querySelector("[data-boss-card] .fr-boss-cinematic-art img")?.src,
+      payload.dataset.bossName || "The Boss", "fr-boss-outcome-enemy");
+
+    const victory = payload.dataset.status === "WON";
+    document.getElementById("boss-outcome-legend").textContent = victory ? "VICTORY!" : "DEFEAT!";
+    overlay.classList.toggle("is-victory", victory);
+    overlay.classList.toggle("is-defeat", !victory);
+    overlay.hidden = false;
+    overlay.classList.remove("is-playing");
+    void overlay.offsetWidth;
+    requestAnimationFrame(function () { overlay.classList.add("is-playing"); });
+    document.body.classList.add("fr-modal-open");
+    document.documentElement.classList.add("fr-modal-open");
+
+    window.setTimeout(function () {
+      overlay.hidden = true;
+      overlay.classList.remove("is-playing");
+      preludeIsShowing = false;
+      showBossEndingOverlayFromPayload(payload);
+    }, window.frDungeonMotionReduced() ? 250 : 2800);
+    return true;
   }
 
   function closeBossEndingOverlay() {
@@ -4328,6 +5130,12 @@ window.frBossPlayerEventDebug = {
     document.documentElement.classList.remove("fr-modal-open");
 
     endingIsShowing = false;
+    const returnFocus = focusBeforeEnding && focusBeforeEnding !== document.body
+      && focusBeforeEnding.isConnected
+      ? focusBeforeEnding
+      : document.getElementById("dungeon-live-panel");
+    returnFocus?.focus();
+    focusBeforeEnding = null;
   }
 
   function typewriteText(element, text, speed, onDone) {
@@ -4396,7 +5204,9 @@ window.frBossPlayerEventDebug = {
       return false;
     }
 
+    focusBeforeEnding = document.activeElement;
     endingIsShowing = true;
+    const cinematicStartedAt = performance.now();
 
     overlay.hidden = false;
     overlay.removeAttribute("hidden");
@@ -4434,12 +5244,21 @@ window.frBossPlayerEventDebug = {
 
     document.body.classList.add("fr-modal-open");
     document.documentElement.classList.add("fr-modal-open");
+    title.focus();
 
     requestAnimationFrame(function () {
       overlay.classList.add("is-visible");
     });
 
     sessionStorage.setItem(memoryKey, "true");
+
+    if (window.frDungeonMotionReduced()) {
+      typewriter.textContent = text;
+      finalWord.hidden = false;
+      overlay.classList.add("is-final");
+      closeButton.hidden = false;
+      return true;
+    }
 
     window.setTimeout(function () {
       typewriteText(typewriter, text, 32, function () {
@@ -4449,7 +5268,7 @@ window.frBossPlayerEventDebug = {
 
           window.setTimeout(function () {
             closeButton.hidden = false;
-          }, 900);
+          }, Math.max(900, 7000 - (performance.now() - cinematicStartedAt)));
         }, 600);
       });
     }, 700);
@@ -4464,18 +5283,25 @@ window.frBossPlayerEventDebug = {
       return false;
     }
 
-    return showBossEndingOverlayFromPayload(payload);
+    const memoryKey = BOSS_ENDING_SEEN_PREFIX + payload.dataset.encounterId + "_" + payload.dataset.status;
+    if (endingIsShowing || preludeIsShowing || sessionStorage.getItem(memoryKey) === "true") return false;
+    if (anotherBossAnimationIsOpen() ||
+        (window.frBossPlayerEventGate && !window.frBossPlayerEventGate.isComplete()) ||
+        (window.frBossTransformationGate && !window.frBossTransformationGate.isComplete())) {
+      return false;
+    }
+    return showBossOutcomePrelude(payload);
   }
 
   function scheduleBossEndingCheck(delay) {
-    window.setTimeout(function () {
-      if (tryShowBossEndingOverlay()) {
-        return;
+    window.clearTimeout(endingCheckTimer);
+    endingCheckTimer = window.setTimeout(function check() {
+      if (tryShowBossEndingOverlay()) return;
+      const payload = getBossEndingPayload();
+      if (payload && !endingIsShowing && !preludeIsShowing &&
+          sessionStorage.getItem(BOSS_ENDING_SEEN_PREFIX + payload.dataset.encounterId + "_" + payload.dataset.status) !== "true") {
+        endingCheckTimer = window.setTimeout(check, 500);
       }
-
-      window.setTimeout(function () {
-        tryShowBossEndingOverlay();
-      }, 700);
     }, delay);
   }
 
@@ -4521,6 +5347,25 @@ window.frBossPlayerEventDebug = {
       };
     },
   };
+})();
+</script>
+<script>
+(function () {
+  const error = document.getElementById("dungeon-refresh-error");
+  document.getElementById("dungeon-refresh-retry")?.addEventListener("click", function () {
+    const panel = document.getElementById("dungeon-live-panel");
+    if (panel) htmx.trigger(panel, "retry");
+  });
+  document.body.addEventListener("htmx:afterSwap", function (event) {
+    if (event.detail.target?.id === "dungeon-live-panel") error.hidden = true;
+  });
+  ["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(type => {
+    document.body.addEventListener(type, function (event) {
+      if (event.detail.elt?.id === "dungeon-live-panel" || event.target?.id === "dungeon-live-panel") {
+        error.hidden = false;
+      }
+    });
+  });
 })();
 </script>
 {% endblock %}

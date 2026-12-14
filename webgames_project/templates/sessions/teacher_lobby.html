@@ -79,6 +79,12 @@
           Status: {{ session.get_status_display }}
         </span>
       </div>
+      {% if session.status == "LOBBY" %}
+        <form class="fr-lobby-start-form" method="post" action="{% url 'sessions:start_session' session.join_code %}">
+          {% csrf_token %}
+          <button class="fr-btn fr-btn-primary" type="submit">Start Session</button>
+        </form>
+      {% endif %}
     </div>
 
     <div class="fr-lobby-code-card">
@@ -123,14 +129,18 @@
       {% endif %}
     </article>
 
-    <article
-      class="fr-panel fr-participant-panel"
-      id="lobby-participants"
-      hx-get="{% url 'sessions:teacher_lobby_participants' session.join_code %}"
-      hx-trigger="load, every 2s"
-      hx-swap="innerHTML"
-    >
-      {% include "sessions/partials/_lobby_participants.html" %}
+    <article class="fr-panel fr-participant-panel" id="lobby-participants">
+      <div id="lobby-participants-list"
+        hx-get="{% url 'sessions:teacher_lobby_participants' session.join_code %}"
+        hx-trigger="load, every 2s, refresh"
+        hx-swap="innerHTML">
+        {% include "sessions/partials/_lobby_participants.html" %}
+      </div>
+      <p class="fr-lobby-update-status">
+        <span id="lobby-update-message" role="status" aria-live="polite">Checking for new students…</span>
+        <span id="lobby-update-time" aria-hidden="true"></span>
+        <button id="lobby-update-retry" class="fr-btn" type="button" hidden>Retry</button>
+      </p>
     </article>
   </section>
 
@@ -143,14 +153,7 @@
     <div class="fr-button-row">
       <a class="fr-btn fr-btn-secondary" href="{% url 'sessions:teacher_session_report' session.join_code %}">View session report</a>
       <a class="fr-btn fr-btn-secondary" href="{% url 'sessions:teacher_recovery' session.join_code %}">Help a student rejoin</a>
-      {% if session.status == "LOBBY" %}
-        <form method="post" action="{% url 'sessions:start_session' session.join_code %}">
-          {% csrf_token %}
-          <button class="fr-btn fr-btn-primary" type="submit">
-            Start Session
-          </button>
-        </form>
-      {% else %}
+      {% if session.status != "LOBBY" %}
         <span class="fr-status-pill">
           Session already started
         </span>
@@ -194,6 +197,38 @@
     </div>
   </section>
 </section>
+<script>
+(() => {
+  const list = document.getElementById("lobby-participants-list");
+  const message = document.getElementById("lobby-update-message");
+  const updateTime = document.getElementById("lobby-update-time");
+  const retry = document.getElementById("lobby-update-retry");
+  if (!list || !message || !updateTime || !retry) return;
+
+  const setMessage = (text) => {
+    if (message.textContent !== text) message.textContent = text;
+  };
+
+  if (!window.htmx) {
+    setMessage("Automatic updates are unavailable. Refresh the page to check for students.");
+    return;
+  }
+
+  list.addEventListener("htmx:afterRequest", (event) => {
+    if (event.detail.successful) {
+      setMessage("Student list is up to date.");
+      updateTime.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+      retry.hidden = true;
+    } else {
+      setMessage("Could not check for new students. The list may be out of date.");
+      updateTime.textContent = "";
+      retry.hidden = false;
+    }
+  });
+
+  retry.addEventListener("click", () => window.htmx.trigger(list, "refresh"));
+})();
+</script>
 {% endblock %}
 
 

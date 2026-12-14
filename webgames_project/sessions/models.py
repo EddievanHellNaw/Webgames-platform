@@ -1,4 +1,5 @@
-# Create your models here.
+"""Shared classroom session and guest identity records for every game."""
+
 import uuid
 from django.conf import settings
 from django.db import models
@@ -6,6 +7,8 @@ from games.models import GameTemplate
 from django.db.models import Q
 
 class GameSession(models.Model):
+    """One teacher-led class run; game-specific progress lives in the game's run model."""
+
     class Status(models.TextChoices):
         LOBBY = "LOBBY", "Lobby"
         ACTIVE = "ACTIVE", "Active"
@@ -49,6 +52,7 @@ class GameSession(models.Model):
 
 
 class Participant(models.Model):
+    """A guest within one session, not a persistent student account."""
     session = models.ForeignKey(
         GameSession,
         on_delete=models.CASCADE,
@@ -62,6 +66,7 @@ class Participant(models.Model):
     recovery_nonce = models.UUIDField(default=uuid.uuid4, editable=False)
 
     class Meta:
+        # Blank IDs are allowed for many guests; nonblank IDs identify one guest per session.
         constraints = [
             models.UniqueConstraint(
                 fields=["session", "student_id"],

@@ -1,13 +1,31 @@
 {% extends "base.html" %}
 
+{% block title %}Teacher sign in · Ludora{% endblock %}
+
 {% block content %}
-<h2>Teacher Login</h2>
+<section class="app-login" aria-labelledby="teacher-login-title">
+  <h1 id="teacher-login-title">Teacher sign in</h1>
+  <p class="app-muted-text">Sign in to start or manage a classroom game.</p>
 
-<form method="post">
-  {% csrf_token %}
+  <form class="app-login-form" method="post">
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {% if form.non_field_errors %}
+      <div class="app-login-error" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
 
-  {{ form.as_p }}
+    <div class="app-login-field">
+      <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+      {{ form.username }}
+      {% if form.username.errors %}<div class="app-login-error" role="alert">{{ form.username.errors }}</div>{% endif %}
+    </div>
+    <div class="app-login-field">
+      <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+      {{ form.password }}
+      {% if form.password.errors %}<div class="app-login-error" role="alert">{{ form.password.errors }}</div>{% endif %}
+    </div>
 
-  <button type="submit">Login</button>
-</form>
+    <button class="app-btn app-btn-primary" type="submit">Sign in</button>
+  </form>
+</section>
 {% endblock %}

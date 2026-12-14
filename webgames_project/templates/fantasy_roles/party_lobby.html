@@ -1,0 +1,12 @@
+{% extends "fantasy_roles/base_fantasy.html" %}
+
+{% block title %}Party Setup · Fantasy Roles{% endblock %}
+
+{% block content %}
+<section class="fr-panel">
+  <span class="fr-kicker">Fantasy Roles</span>
+  <h1>Waiting for your party</h1>
+  <p>Welcome, {{ participant.display_name }}. Your teacher will organize the parties before everyone votes for a dungeon.</p>
+  <a class="fr-btn fr-btn-primary" href="{% url 'fantasy_roles:party_lobby' session.join_code %}">Refresh party status</a>
+</section>
+{% endblock %}

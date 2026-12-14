@@ -203,6 +203,121 @@ input[type="submit"].app-btn {
   margin-bottom: 0.75rem;
 }
 
+.app-panel-heading h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.app-login {
+  width: min(420px, 100%);
+  margin: clamp(2rem, 8vh, 5rem) auto;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-panel);
+}
+
+.app-login h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 5vw, 2rem);
+}
+
+.app-login > p {
+  margin: 0.5rem 0 1.5rem;
+}
+
+.app-login-form,
+.app-login-field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.app-login-form { gap: 1.1rem; }
+.app-login-field label { font-weight: 700; }
+
+.app-login-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 10px;
+  color: var(--app-text);
+  background: var(--app-bg);
+  font: inherit;
+}
+
+.app-login-field input:focus-visible,
+.app-login-form .app-btn:focus-visible {
+  outline: 3px solid var(--app-gold);
+  outline-offset: 2px;
+}
+
+.app-login-form .app-btn { min-height: 48px; }
+.app-login-error { color: #ffd1d6; }
+.app-login-error ul { margin: 0; padding-left: 1.25rem; }
+
+.app-dashboard-hero {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 2vw, 1.4rem);
+}
+
+.app-dashboard-intro {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.app-dashboard-logo {
+  width: min(28vw, 170px);
+  height: auto;
+  max-height: 72px;
+  object-fit: contain;
+  flex: none;
+}
+
+.app-dashboard-hero h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app-dashboard-hero p { margin: 0.35rem 0 0; }
+.app-dashboard-links { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.app-recent-sessions p a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.fr-lobby-start-form { margin-top: 1rem; }
+.fr-lobby-start-form .fr-btn { min-height: 48px; }
+.fr-lobby-update-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.8rem 0 0;
+  color: var(--app-muted);
+  font-size: 0.875rem;
+}
+.fr-lobby-update-status .fr-btn { min-height: 40px; }
+
+@media (max-width: 560px) {
+  .app-dashboard-intro { align-items: flex-start; }
+  .app-dashboard-logo { width: 88px; max-height: 52px; }
+  .app-dashboard-links .app-btn { flex: 1 1 auto; }
+  .fr-lobby-start-form .fr-btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-btn, .app-game-card, .fr-btn { transition: none !important; }
+}
+
 .fr-kicker,
 .app-kicker {
   color: var(--app-muted);

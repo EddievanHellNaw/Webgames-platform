@@ -102,7 +102,8 @@ def story_readiness(story):
         else:
             issues.append(f'"{station.title}" must use choices, automatic routing, or be an ending.')
 
-    # A reachable ending is essential, but other branches may intentionally loop.
+    # This is reachability, not proof that every branch terminates: cycles may
+    # be intentional. The visited set keeps those cycles from trapping the check.
     if len(starts) == 1 and stations:
         visited = set()
         pending = [starts[0]]

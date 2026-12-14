@@ -94,9 +94,9 @@
 
       <section class="cya-learning-response cya-final-response">
 
-        <span class="cya-section-kicker">
-            Final Answer
-        </span>
+        <label class="cya-section-kicker" for="cya-response-{{ team.ending_station.id }}">
+            Your final reflection
+        </label>
 
         <p class="cya-learning-help">
             Answer the final reflection question above in your own words.
@@ -117,6 +117,7 @@
 
 
             <textarea
+            id="cya-response-{{ team.ending_station.id }}"
             class="cya-learning-textarea"
             name="response_text"
             data-station-id="{{ team.ending_station.id }}"
@@ -340,9 +341,9 @@
         </header>
         <section class="cya-learning-response">
 
-            <span class="cya-section-kicker">
-                Your answer.
-            </span>
+            <label class="cya-section-kicker" for="cya-response-{{ current_station.id }}">
+                Your answer to this station
+            </label>
 
 
             <form
@@ -359,6 +360,7 @@
 
 
                 <textarea
+                id="cya-response-{{ current_station.id }}"
                 class="cya-learning-textarea"
                 name="response_text"
                 data-station-id="{{ current_station.id }}"

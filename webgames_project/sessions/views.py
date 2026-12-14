@@ -1,4 +1,5 @@
-# Create your views here.
+"""Shared session lifecycle, teacher history, and temporary guest recovery."""
+
 import base64
 import uuid
 from io import BytesIO
@@ -51,6 +52,7 @@ def teacher_session_history(request):
 @login_required
 @require_POST
 def teacher_end_all_sessions(request):
+    """Close only this teacher's active runs, preserving lobby and historical data."""
     ended_count = GameSession.objects.filter(
         teacher=request.user, status=GameSession.Status.ACTIVE,
     ).update(status=GameSession.Status.ENDED, ended_at=timezone.now())
@@ -99,6 +101,7 @@ def teacher_recovery_code(request, join_code, participant_id):
     participant = get_object_or_404(Participant, pk=participant_id, session=session)
     if session.status == GameSession.Status.ENDED:
         return redirect("sessions:teacher_lobby", join_code=join_code)
+    # Issuing a new code invalidates any older code for this participant.
     participant.recovery_nonce = uuid.uuid4()
     participant.save(update_fields=["recovery_nonce"])
     code = signing.dumps(
@@ -377,7 +380,7 @@ def start_session(request, join_code):
     if session.game_template.code == GameTemplate.GameCode.FANTASY_ROLES:
 
         session.status = GameSession.Status.ACTIVE
-        session.current_step = "character_creation"
+        session.current_step = "party_setup"
 
         if not session.started_at:
             session.started_at = timezone.now()
@@ -530,6 +533,7 @@ def teacher_lobby_participants(request, join_code):
     )
 
 def join_session(request, join_code):
+    """Resume, recover, or create a guest according to this game's join policy."""
     session = get_object_or_404(
         GameSession,
         join_code=join_code,
@@ -570,6 +574,7 @@ def join_session(request, join_code):
                     if participant is None or payload.get("nonce") != str(participant.recovery_nonce):
                         join_error = "That recovery code has already been used or replaced. Ask your teacher for a new one."
                     else:
+                        # Rotate after use so a copied recovery code cannot be replayed.
                         participant.recovery_nonce = uuid.uuid4()
                         participant.save(update_fields=["recovery_nonce"])
                 if not join_error:
@@ -654,6 +659,8 @@ def join_session(request, join_code):
                         student_id=student_id,
                     )
                     if session.status == GameSession.Status.ACTIVE and session.game_template.code == GameTemplate.GameCode.CHOOSE_ADVENTURE:
+                        # Late arrivals join the smallest existing team; the tie-breakers
+                        # keep the choice stable when several teams have equal size.
                         team = (
                             AdventureTeam.objects.select_for_update()
                             .filter(adventure_run__session=session)
@@ -748,6 +755,12 @@ def get_game_step_url(session):
     # -----------------------------------------------
 
     if session.game_template.code == GameTemplate.GameCode.FANTASY_ROLES:
+
+        if session.current_step == "party_setup":
+            return reverse(
+                "fantasy_roles:party_lobby",
+                args=[session.join_code],
+            )
 
         if session.current_step == "character_creation":
             return reverse(
