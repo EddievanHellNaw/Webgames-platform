@@ -3594,20 +3594,6 @@ input[type="submit"].fr-btn {
   }
 }
 
-@keyframes fr-dice-shake {
-  0% {
-    transform: rotate(-4deg) translateX(-2px);
-  }
-
-  50% {
-    transform: rotate(4deg) translateX(2px);
-  }
-
-  100% {
-    transform: rotate(-4deg) translateX(-2px);
-  }
-}
-
 @keyframes fr-success-pop {
   0% {
     transform: scale(1);

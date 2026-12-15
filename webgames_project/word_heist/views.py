@@ -10,7 +10,8 @@ from games.models import GameTemplate
 from sessions.models import GameSession
 
 from . import services
-from .models import BoardTemplate, HeistCrewMember, VocabularyActivity, WordHeistRun
+from .dominion import dominion_map
+from .models import BoardTemplate, HeistCrewMember, HeistTurn, MatchTreasure, VocabularyActivity, WordHeistRun
 from .rules import CREW_SIZES, GameError, coordinate
 
 Phase = services.Phase
@@ -148,11 +149,20 @@ def public_challenge(challenge):
 def feedback(turn):
     if turn is None or turn.correct is None:
         return None
+    path = []
+    if turn.correct:
+        row, column = turn.start
+        end_row, end_column = turn.destination
+        path = [
+            coordinate((row + (end_row - row) * step // turn.distance,
+                        column + (end_column - column) * step // turn.distance))
+            for step in range(turn.distance + 1)
+        ]
     return {
         "number": turn.number, "student": turn.member.participant.display_name, "correct": turn.correct,
         "destination": coordinate(turn.destination), "captured": bool(turn.captured_id),
         "accepted": ", ".join(turn.challenge["answers"]), "explanation": turn.challenge["explanation"],
-        "start": coordinate(turn.start), "crew_id": turn.crew_id,
+        "crew_id": turn.crew_id, "path": path,
     }
 
 
@@ -219,9 +229,21 @@ def student(request, join_code):
             messages.error(request, str(error))
         return redirect("word_heist:student", join_code=join_code)
     context = match_context(match, member)
-    context.update({"session": session, "member": member})
+    context.update({"session": session, "member": member, "celebrations": celebrations([match])})
     template = "live" if request.headers.get("HX-Request") == "true" else "student"
     return render(request, f"word_heist/{template}.html", context)
+
+
+def celebrations(matches):
+    by_match = {match.pk: match for match in matches}
+    captures = HeistTurn.objects.filter(match_id__in=by_match, captured__isnull=False).select_related("crew")
+    for turn in captures.order_by("completed_at", "pk"):
+        match = by_match[turn.match_id]
+        yield {"key": f"crown-{turn.pk}", "title": f"{turn.crew} captured a crown",
+               "tone": "gold", "match": match.number, "time": turn.completed_at}
+        if match.winner_id == turn.crew_id and match.completed_at == turn.completed_at:
+            yield {"key": f"winner-{match.pk}", "title": f"{turn.crew} win!",
+                   "tone": f"side-{turn.crew.side}", "match": match.number, "time": turn.completed_at}
 
 
 @login_required
@@ -257,8 +279,15 @@ def monitor(request, join_code, match_id=None):
                 turn.final_square = coordinate(turn.final) if turn.final else ""
             summary["events"] = match.events.select_related("turn")[:20]
         summaries.append(summary)
+    dominion = None
+    if match_id is None:
+        captures = MatchTreasure.objects.filter(match__run=run, owner__isnull=False).values_list(
+            "row", "column", "owner__side",
+        )
+        dominion = dominion_map(run.configuration, len(summaries), captures)
     template = "monitor_live" if request.headers.get("HX-Request") == "true" else "monitor"
     return render(request, f"word_heist/{template}.html", {
         "session": session, "summaries": summaries, "run": run,
-        "detail": match_id is not None, "monitor_url": request.path,
+        "detail": match_id is not None, "monitor_url": request.path, "dominion": dominion,
+        "celebrations": celebrations([summary["match"] for summary in summaries]),
     })

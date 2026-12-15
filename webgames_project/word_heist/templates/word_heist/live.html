@@ -1,10 +1,20 @@
 <div id="wh-live" data-wh-key="{{ match.revision }}:{{ session.status }}:{{ playing|yesno:'yes,no' }}"{% if playing %}
-     hx-get="{% url 'word_heist:student' session.join_code %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+     hx-get="{% url 'word_heist:student' session.join_code %}" hx-trigger="every 3s, wh:refresh" hx-swap="outerHTML"{% endif %}>
+  {% include "word_heist/celebrations.html" %}
+  <span hidden data-wh-turn="{{ turn.pk }}" data-wh-phase="{{ turn.phase }}" data-wh-player="{{ turn.member.participant }}"
+        data-wh-die="{{ turn.dice|default_if_none:'' }}" data-wh-active="{{ playing|yesno:'yes,no' }}"></span>
+  {% if feedback %}
+    <span hidden data-wh-outcome="{{ match.pk }}-{{ feedback.number }}-{{ feedback.correct|yesno:'yes,no' }}"
+          data-wh-correct="{{ feedback.correct|yesno:'yes,no' }}">
+      {% if feedback.correct %}{{ feedback.student }} moves to {{ feedback.destination }}.
+      {% else %}No movement. Accepted: {{ feedback.accepted }}.{% endif %} {{ feedback.explanation }}
+    </span>
+  {% endif %}
   <div class="wh-status" role="status">
     {% if match.winner %}<strong>{{ match.winner }} win!</strong>
     {% elif not playing %}<strong>Match ended.</strong>
     {% else %}<strong>Turn {{ turn.number }} · {{ turn.member.participant }}{% if mine %} (you){% endif %}</strong> · {{ turn.get_phase_display }}
-    {% if turn.dice %}<span class="wh-die" data-wh-dice="{{ turn.pk }}">Die: {{ turn.dice }}</span>{% endif %}
+    {% if turn.dice %}<span class="wh-die">Die: {{ turn.dice }}</span>{% endif %}
     {% endif %}
   </div>
   <div class="wh-tabs" focusgroup="tablist nomemory" aria-label="Game views" hidden>
@@ -17,7 +27,7 @@
     <p class="wh-directions">↑ ↓ North / South: {{ vertical }} <span>← → East / West: {{ horizontal }}</span></p>
     {% if mine and turn.phase == "roll" %}
       <form method="post">{% csrf_token %}<input type="hidden" name="turn" value="{{ turn.pk }}">
-        <button name="action" value="roll">Roll die</button>
+        <button name="action" value="roll" data-wh-roll-action>Roll die</button>
       </form>
     {% elif moves %}
       <form method="post" class="wh-controls">{% csrf_token %}
@@ -35,16 +45,22 @@
         </select>
         <button name="action" value="select">Confirm destination</button>
       </form>
+    {% elif playing and turn.phase == "resolving" and mine and not turn.disputed %}
+      <form method="post" class="wh-controls">{% csrf_token %}
+        <input type="hidden" name="turn" value="{{ turn.pk }}">
+        <button name="action" value="continue">Pass to other crew</button>
+        <button name="action" value="dispute">Request teacher review</button>
+      </form>
     {% endif %}
     {% include "word_heist/board.html" %}
     {% include "word_heist/feedback.html" %}
     <p>{{ student_instructions }}</p>
   </section>
-  <section id="wh-challenge-panel" class="wh-panel" data-wh-panel{% if mine and turn.phase == "answer" or mine and turn.phase == "resolving" %} data-wh-auto="{{ turn.pk }}"{% endif %}>
+  <section id="wh-challenge-panel" class="wh-panel" data-wh-panel>
     <h2>Challenge</h2>
     {% if playing and challenge and turn.phase == "answer" %}
-      <p>{{ turn.direction }} · {{ challenge.category }} · Destination {{ destination }}</p>
-      <article class="wh-challenge">
+      <article class="wh-challenge"{% if mine %} data-wh-question{% endif %}>
+        <p>{{ turn.direction }} · {{ challenge.category }} · Destination {{ destination }}</p>
         <p>{{ challenge.format }}{% if challenge.instructions %} · {{ challenge.instructions }}{% endif %}</p>
         <h3>{{ challenge.prompt }}</h3>
         {% if challenge.image %}<img src="{{ challenge.image }}" alt="{{ challenge.image_alt }}">{% endif %}
@@ -70,12 +86,7 @@
     {% elif playing and turn.phase == "resolving" %}
       {% include "word_heist/feedback.html" %}
       {% if turn.disputed %}<p>Waiting for your teacher to review this answer.</p>
-      {% elif mine %}
-      <form method="post" class="wh-controls">{% csrf_token %}
-        <input type="hidden" name="turn" value="{{ turn.pk }}">
-        <button name="action" value="continue">Pass to other crew</button>
-        <button name="action" value="dispute">Request teacher review</button>
-      </form>
+      {% elif mine %}<p>Pass or request review on the Board tab.</p>
       {% else %}<p>Waiting for {{ turn.member.participant }} to finish their turn.</p>{% endif %}
     {% else %}
       {% if playing %}

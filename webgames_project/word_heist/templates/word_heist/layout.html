@@ -1,11 +1,25 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Word Heist · Ludora{% endblock %}
-{% block game_theme_css %}<link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}">{% endblock %}
-{% block extra_head %}<script src="{% static 'word_heist/js/live.js' %}" defer></script>{% endblock %}
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}?v=standard-motion">{% endblock %}
+{% block extra_head %}
+  <script src="{% static 'webgames/js/board-steps.js' %}" defer></script>
+  <script src="{% static 'word_heist/js/pace.js' %}?v=standard-motion" defer></script>
+  <script src="{% static 'word_heist/js/live.js' %}?v=board-focus" defer></script>
+{% endblock %}
 {% block content %}
 <div class="wh-shell">
   <header class="wh-header">{% include "word_heist/logo.html" only %}</header>
   {% block heist_content %}{% endblock %}
+  <dialog id="wh-turn-dialog" aria-labelledby="wh-dialog-title" aria-describedby="wh-dialog-message">
+    <h1 id="wh-dialog-title"></h1>
+    <p id="wh-dialog-message"></p>
+    <div id="wh-dialog-content"></div>
+    <div class="wh-controls">
+      <button type="button" id="wh-dialog-action" hidden>Roll dice</button>
+      <form method="dialog"><button id="wh-dialog-close">Continue</button></form>
+    </div>
+  </dialog>
+  <div id="wh-celebration" role="status" aria-atomic="true"></div>
 </div>
 {% endblock %}

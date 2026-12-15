@@ -1,0 +1,5 @@
+/* Fantasy Roles' dice shake, shared with Word Heist. */
+@keyframes fr-dice-shake {
+  0%, 100% { transform: rotate(-4deg) translateX(-2px); }
+  50% { transform: rotate(4deg) translateX(2px); }
+}

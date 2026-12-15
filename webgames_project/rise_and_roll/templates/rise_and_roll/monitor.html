@@ -1,6 +1,6 @@
 {% extends "rise_and_roll/layout.html" %}
 {% load static %}
-{% block extra_head %}<script defer src="{% static 'rise_and_roll/js/live.js' %}"></script>{% endblock %}
+{% block extra_head %}<script defer src="{% static 'webgames/js/board-steps.js' %}"></script><script defer src="{% static 'rise_and_roll/js/live.js' %}?v=shared-steps"></script>{% endblock %}
 {% block rise_content %}
 <header class="rr-header rr-compact-header">
   <h1>{% if selected %}{{ selected }}{% else %}All teams{% endif %} · {{ run.configuration.title }}</h1>

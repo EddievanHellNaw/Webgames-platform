@@ -216,6 +216,13 @@ class ClassroomTests(TestCase):
                 self.intervene(match.turns.first(), "skip")
         match.refresh_from_db()
         self.assertEqual(match.winner, ravens)
+        monitor = self.client.get(self.url("monitor"), HTTP_HX_REQUEST="true")
+        self.assertContains(monitor, "Crimson Ravens captured a crown", count=3)
+        self.assertContains(monitor, f'data-wh-celebration="winner-{match.pk}"')
+        browser = self.guests[turn.member.participant_id]
+        student = browser.get(self.url("student"))
+        self.assertContains(student, 'data-wh-path="E8 D8"')
+        self.assertContains(student, f'data-wh-celebration="winner-{match.pk}"')
         self.assertEqual(ravens.loot.count(), 3)
         self.assertEqual(other.treasures.filter(owner=None).count(), 5)
         self.assertEqual(other.turns.get().phase, Phase.ROLL)

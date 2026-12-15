@@ -1,0 +1,4 @@
+{% for event in celebrations %}
+  <span hidden data-wh-celebration="{{ event.key }}" data-wh-tone="{{ event.tone }}"
+        data-wh-time="{{ event.time|date:'U' }}" data-wh-match="Match {{ event.match }}">{{ event.title }}</span>
+{% endfor %}

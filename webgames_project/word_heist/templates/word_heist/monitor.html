@@ -1,12 +1,7 @@
 {% extends "word_heist/layout.html" %}
 {% block heist_content %}
-{% if detail %}<a href="{% url 'word_heist:monitor' session.join_code %}">All matches</a>{% else %}<a href="{% url 'sessions:teacher_session_history' %}">Session history</a>{% endif %}
-<h1>{% if detail %}Match {{ summaries.0.match.number }}{% else %}Match monitor{% endif %}</h1>
+{% if detail %}<a href="{% url 'word_heist:monitor' session.join_code %}">Classroom dominion</a>{% else %}<a href="{% url 'sessions:teacher_session_history' %}">Session history</a>{% endif %}
+<h1>{% if detail %}Match {{ summaries.0.match.number }}{% else %}Classroom dominion{% endif %}</h1>
 <p>{{ run.configuration.activity }} · {{ run.configuration.board }} · {{ session.join_code }}</p>
-{% if session.status == "ACTIVE" %}
-<form method="post" action="{% url 'word_heist:monitor' session.join_code %}">{% csrf_token %}
-  <button name="action" value="end">End session</button>
-</form>
-{% endif %}
 {% include "word_heist/monitor_live.html" %}
 {% endblock %}

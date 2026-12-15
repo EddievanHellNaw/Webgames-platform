@@ -1,5 +1,17 @@
-<div id="wh-live" class="wh-cards" data-wh-key="{{ session.status }}:{% for summary in summaries %}{{ summary.match.revision }}:{% endfor %}"
+<div id="wh-live" data-wh-key="{{ session.status }}:{% for summary in summaries %}{{ summary.match.revision }}:{% endfor %}"
  {% if session.status == "ACTIVE" %}hx-get="{{ monitor_url }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% include "word_heist/celebrations.html" %}
+  {% if dominion %}{% include "word_heist/dominion.html" %}{% endif %}
+  {% if not detail %}
+  <details id="wh-teacher-tools" class="wh-panel">
+    <summary>Teacher tools · {{ summaries|length }} match{{ summaries|length|pluralize:"es" }}</summary>
+  {% endif %}
+  {% if session.status == "ACTIVE" %}
+  <form method="post" class="wh-monitor-action" action="{% url 'word_heist:monitor' session.join_code %}">{% csrf_token %}
+    <button name="action" value="end">End session</button>
+  </form>
+  {% endif %}
+  <div class="wh-cards">
   {% for summary in summaries %}
   <section class="wh-panel">
     <h2>{% if detail %}Board state{% else %}<a href="{% url 'word_heist:match_detail' session.join_code summary.match.pk %}">Match {{ summary.match.number }}</a>{% endif %}</h2>
@@ -47,4 +59,6 @@
     {% endif %}
   </section>
   {% empty %}<p>No matches played.</p>{% endfor %}
+  </div>
+  {% if not detail %}</details>{% endif %}
 </div>
