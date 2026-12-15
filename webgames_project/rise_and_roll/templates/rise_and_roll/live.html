@@ -1,0 +1,71 @@
+<div id="rr-live" data-version="{{ team.revision }}:{{ session.status }}" data-turn="{{ turn.pk }}"
+     {% if open %}hx-get="{{ request.path }}" hx-trigger="every 2s" hx-swap="outerHTML" hx-sync="this:drop"{% endif %}>
+  {% if fragment %}{% include "rise_and_roll/errors.html" %}{% endif %}
+  <div class="rr-panel rr-status">
+    <p data-status>
+      {% if team.winner %}{{ team.winner }} won {{ team }}!
+      {% elif not open %}Your teacher ended this session.
+      {% else %}Turn {{ turn.number }} · {{ turn.player }} · {{ turn.get_phase_display }}{% endif %}
+      {% if turn.dice %} · Rolled <strong data-die>{{ turn.dice }}</strong>{% endif %}
+      {% if reviewing and not mine and not voted %} · Review available{% endif %}
+      {% if reviewing and mine %} · {{ votes }} of {{ eligible }} reviews received{% endif %}
+    </p>
+    {% if last %}<p data-outcome>Turn {{ last.number }}: {{ last.player }} — {{ last.get_outcome_display }} at space {{ last.final_position }}.</p>{% endif %}
+    {% if skip and not last or skip.number > last.number %}<p data-skip>Turn {{ skip.number }}: {{ skip.player }} skipped.</p>{% endif %}
+  </div>
+  <div class="rr-tabs" role="tablist" aria-label="Game view">
+    <button type="button" role="tab" id="rr-board-tab" aria-selected="{% if mine and open and turn.challenge %}false{% else %}true{% endif %}" data-tab="board">Board</button>
+    <button type="button" role="tab" id="rr-position-tab" aria-selected="{% if mine and open and turn.challenge %}true{% else %}false{% endif %}" data-tab="position">Position{% if reviewing and not mine and not voted %} · Review{% endif %}</button>
+  </div>
+  <section class="rr-panel rr-tab-panel" role="tabpanel" aria-labelledby="rr-board-tab" data-panel="board" tabindex="0"
+           {% if mine and open and turn.challenge %}hidden{% endif %}>
+    <h2>The trail</h2>
+    {% if open and mine and turn.phase == 'WAITING_FOR_ROLL' %}
+    <form method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#rr-live" hx-swap="outerHTML" hx-sync="#rr-live:replace">
+      {% csrf_token %}
+      <input type="hidden" name="turn" value="{{ turn.pk }}"><input type="hidden" name="action" value="roll">
+      <button type="submit" data-focus="roll">Roll dice</button>
+    </form>
+    {% endif %}
+    {% include "rise_and_roll/board.html" %}
+  </section>
+  <section class="rr-panel rr-tab-panel" role="tabpanel" aria-labelledby="rr-position-tab" data-panel="position" tabindex="0"
+           {% if not mine or not open or not turn.challenge %}hidden{% endif %}>
+    <h2>Position{% if turn.destination != None and open %} · Space {{ turn.destination }}{% endif %}</h2>
+    {% if open and turn.challenge and mine or reviewing %}
+      <p class="rr-prompt">{{ turn.challenge.prompt }}</p>
+      {% if turn.challenge.support %}<p>{{ turn.challenge.support }}</p>{% endif %}
+      {% if mine and turn.phase == 'WAITING_FOR_ANSWER' %}
+        <form method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#rr-live" hx-swap="outerHTML" hx-sync="#rr-live:replace">
+          {% csrf_token %}
+          <input type="hidden" name="turn" value="{{ turn.pk }}"><input type="hidden" name="action" value="answer">
+          <p id="rr-answer-hint">Say your answer aloud, then write it here for your team.</p>
+          <label for="rr-answer">Your written answer</label>
+          <textarea id="rr-answer" name="answer" required maxlength="2000" rows="4" aria-describedby="rr-answer-hint" data-focus="answer"></textarea>
+          <button type="submit">Submit answer</button>
+        </form>
+      {% elif reviewing %}
+        <h3>Submitted answer</h3>
+        <p class="rr-answer">{{ turn.answer.text }}</p>
+        {% if mine %}<p>Waiting for your teammates to review.</p>
+        {% else %}
+          {% if turn.challenge.example %}<p><strong>Example:</strong> {{ turn.challenge.example }}</p>{% endif %}
+          {% if turn.challenge.reviewer_guidance %}<p><strong>Review guidance:</strong> {{ turn.challenge.reviewer_guidance }}</p>{% endif %}
+          {% if voted %}<p>Your vote has been registered.</p>
+          {% else %}
+          <form method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#rr-live" hx-swap="outerHTML" hx-sync="#rr-live:replace">
+            {% csrf_token %}<input type="hidden" name="turn" value="{{ turn.pk }}">
+            <button name="action" value="approve" data-focus="approve">Approve</button>
+            <button name="action" value="reject" data-focus="reject">Reject</button>
+          </form>
+          {% endif %}
+        {% endif %}
+      {% endif %}
+    {% elif open %}
+      <p>{% if mine %}Roll the die on the Board tab to receive a challenge.{% else %}Waiting for {{ turn.player }}.{% endif %}</p>
+    {% else %}
+      <p>There are no more challenges for this team.</p>
+    {% endif %}
+    <details><summary>How to play</summary><p>{{ instructions }}</p></details>
+  </section>
+</div>

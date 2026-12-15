@@ -23,6 +23,7 @@ from choose_adventure.models import AdventureTeam, AdventureTeamMembership
 from games.models import GameTemplate
 from roleplay.models import RolePlayRun, RolePlaySituation
 from roleplay.services import RoleAssignmentError, assign_roles_to_run
+from rise_and_roll import services as rise_services, views as rise_views
 from treasure_hunt.models import Exhibition, TreasureHuntRun
 
 from .models import GameSession, Participant
@@ -53,8 +54,11 @@ def teacher_session_history(request):
 @require_POST
 def teacher_end_all_sessions(request):
     """Close only this teacher's active runs, preserving lobby and historical data."""
-    ended_count = GameSession.objects.filter(
-        teacher=request.user, status=GameSession.Status.ACTIVE,
+    owned = GameSession.objects.filter(teacher=request.user)
+    rise = owned.filter(game_template__code=GameTemplate.GameCode.RISE_AND_ROLL)
+    ended_count = rise_services.end_sessions(rise)
+    ended_count += owned.filter(status=GameSession.Status.ACTIVE).exclude(
+        game_template__code=GameTemplate.GameCode.RISE_AND_ROLL,
     ).update(status=GameSession.Status.ENDED, ended_at=timezone.now())
     messages.success(request, f"Ended {ended_count} active session{'s' if ended_count != 1 else ''}. Reports and student work remain available.")
     return redirect("sessions:teacher_session_history")
@@ -75,6 +79,9 @@ def teacher_session_report(request, join_code):
 @require_POST
 def teacher_end_session(request, join_code):
     session = get_object_or_404(GameSession, join_code=join_code, teacher=request.user)
+    if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
+        rise_services.end_sessions(GameSession.objects.filter(pk=session.pk), include_lobby=True)
+        return redirect("rise_and_roll:monitor", join_code=join_code)
     if session.status != GameSession.Status.ENDED:
         session.status = GameSession.Status.ENDED
         session.ended_at = timezone.now()
@@ -129,6 +136,9 @@ def create_session(request, game_id):
     # Teacher must choose a situation before the
     # GameSession is created.
     # -----------------------------------------------
+    if game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
+        return rise_views.select_activity(request, game_template)
+
     if game_template.code == GameTemplate.GameCode.ROLE_PLAY:
 
         situations = (
@@ -231,6 +241,8 @@ def teacher_lobby(request, join_code):
     # ============================================================
     # Active-game redirects
     # ============================================================
+    if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL and session.status != GameSession.Status.LOBBY:
+        return redirect('rise_and_roll:monitor', join_code=join_code)
 
     if (
         session.game_template.code
@@ -360,6 +372,9 @@ def start_session(request, join_code):
             "sessions:teacher_lobby",
             join_code=session.join_code,
         )
+
+    if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
+        return redirect('rise_and_roll:teams', join_code=join_code)
 
     # Don't start an already finished session.
     if session.status == GameSession.Status.ENDED:
@@ -653,6 +668,8 @@ def join_session(request, join_code):
             try:
                 # The unique constraint also protects against concurrent joins.
                 with transaction.atomic():
+                    if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL and not rise_services.lock_lobby(session.pk):
+                        raise ValueError('This game has already started. Ask your teacher for help rejoining.')
                     participant = Participant.objects.create(
                         session=session,
                         display_name=display_name,
@@ -749,6 +766,8 @@ def redirect_to_game_step(session):
 
 
 def get_game_step_url(session):
+    if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
+        return reverse('rise_and_roll:student', kwargs={'join_code': session.join_code})
 
     # -----------------------------------------------
     # FANTASY ROLES

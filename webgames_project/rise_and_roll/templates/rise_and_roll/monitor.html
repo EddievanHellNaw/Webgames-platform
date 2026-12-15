@@ -1,0 +1,12 @@
+{% extends "rise_and_roll/layout.html" %}
+{% load static %}
+{% block extra_head %}<script defer src="{% static 'rise_and_roll/js/live.js' %}"></script>{% endblock %}
+{% block rise_content %}
+<header class="rr-header">
+  <a href="{% url 'games:teacher_dashboard' %}">Teacher dashboard</a>
+  {% if selected %} · <a href="{% url 'rise_and_roll:monitor' session.join_code %}">All teams</a>{% endif %}
+  <h1>{% if selected %}{{ selected }}{% else %}Rise &amp; Roll monitor{% endif %}</h1>
+  <p>{{ run.configuration.title }} · {{ session.join_code }} · <a href="{% url 'sessions:teacher_recovery' session.join_code %}">Help a student rejoin</a></p>
+</header>
+{% include "rise_and_roll/monitor_live.html" %}
+{% endblock %}

@@ -79,7 +79,9 @@
           Status: {{ session.get_status_display }}
         </span>
       </div>
-      {% if session.status == "LOBBY" %}
+      {% if session.status == "LOBBY" and session.game_template.code == "RISE_AND_ROLL" %}
+        <a class="fr-btn fr-btn-primary" href="{% url 'rise_and_roll:teams' session.join_code %}">Configure Teams</a>
+      {% elif session.status == "LOBBY" %}
         <form class="fr-lobby-start-form" method="post" action="{% url 'sessions:start_session' session.join_code %}">
           {% csrf_token %}
           <button class="fr-btn fr-btn-primary" type="submit">Start Session</button>

@@ -1,0 +1,67 @@
+<div id="rr-live" data-version="{{ session.status }}{% for item in summaries %}:{{ item.team.revision }}{% endfor %}"
+     {% if session.status == 'ACTIVE' %}hx-get="{{ request.path }}" hx-trigger="every 2s" hx-swap="outerHTML" hx-sync="this:drop"{% endif %}>
+  {% if fragment %}{% include "rise_and_roll/errors.html" %}{% endif %}
+  <div class="rr-team-grid">
+    {% for item in summaries %}
+    <section class="rr-panel">
+      <h2>{% if selected %}Team board{% else %}<a href="{% url 'rise_and_roll:team_detail' session.join_code item.team.pk %}" data-focus="team-{{ item.team.pk }}">{{ item.team }}</a>{% endif %}</h2>
+      {% if item.team.winner %}
+        <p><strong>Winner: {{ item.team.winner }}</strong></p>
+      {% elif session.status == 'ENDED' %}
+        <p>Session ended · no winner</p>
+      {% endif %}
+      {% if item.spaces %}
+        {% include "rise_and_roll/board.html" with spaces=item.spaces players=item.players only %}
+      {% else %}
+        <ul>{% for player in item.players %}<li>{{ player }} — space {{ player.position }}{% if player.skip_next %} · Skip next turn{% endif %}</li>{% endfor %}</ul>
+      {% endif %}
+      {% with turn=item.turn %}
+      {% if turn %}
+        <h3>Turn {{ turn.number }} · {{ turn.player }}</h3>
+        <p>{{ turn.get_phase_display }}{% if turn.dice %} · Rolled {{ turn.dice }} (space {{ turn.destination }}){% endif %}</p>
+        {% if turn.challenge %}<p><strong>Challenge:</strong> {{ turn.challenge.prompt }}</p>{% endif %}
+        {% if turn.answer %}<p class="rr-answer"><strong>Answer:</strong> {{ turn.answer.text }}</p>{% endif %}
+        {% if turn.phase == 'WAITING_FOR_REVIEW' %}<p>{{ item.votes }} of {{ item.eligible }} reviews received</p>{% endif %}
+        {% if session.status == 'ACTIVE' and not item.team.winner %}
+          <form method="post" class="rr-controls">
+            {% csrf_token %}
+            <input type="hidden" name="team" value="{{ item.team.pk }}">
+            <input type="hidden" name="turn" value="{{ turn.pk }}">
+            {% if turn.phase == 'WAITING_FOR_REVIEW' %}
+              <button name="action" value="approve" data-focus="approve-{{ turn.pk }}">Approve pending answer</button>
+              <button name="action" value="reject" data-focus="reject-{{ turn.pk }}">Reject pending answer</button>
+            {% endif %}
+            <button name="action" value="skip" data-focus="skip-{{ turn.pk }}">Skip turn</button>
+          </form>
+        {% endif %}
+      {% endif %}
+      {% endwith %}
+      <h3>Recent events</h3>
+      <ul>{% for event in item.events %}<li>{{ event.message }}</li>{% empty %}<li>No events yet.</li>{% endfor %}</ul>
+    </section>
+    {% if selected %}
+    <section class="rr-panel">
+      <h2>Turn history</h2>
+      <ol class="rr-history">
+        {% for turn in item.history %}
+        <li>
+          <strong>Turn {{ turn.number }} · {{ turn.player }}</strong>
+          <p>Started at {{ turn.start }}{% if turn.dice %} · rolled {{ turn.dice }} · attempted {{ turn.destination }}{% endif %}</p>
+          {% if turn.challenge %}<p>{{ turn.challenge.prompt }}</p>{% endif %}
+          {% if turn.answer %}<p class="rr-answer">{{ turn.answer.text }}</p>{% endif %}
+          {% if turn.votes.all %}<ul>{% for vote in turn.votes.all %}<li>{{ vote.reviewer }}: {{ vote.approved|yesno:"Approve,Reject" }}</li>{% endfor %}</ul>{% endif %}
+          {% if turn.outcome %}<p>{{ turn.get_outcome_display }} · finished at {{ turn.final_position }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% if session.status == 'ACTIVE' %}
+  <form method="post" class="rr-panel">
+    {% csrf_token %}
+    <button name="action" value="end" data-focus="end">End session</button>
+  </form>
+  {% endif %}
+</div>

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Rise &amp; Roll · Ludora{% endblock %}
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'rise_and_roll/css/game.css' %}">{% endblock %}
+{% block content %}
+<section class="rr-shell">
+  {% block rise_content %}{% endblock %}
+</section>
+{% endblock %}

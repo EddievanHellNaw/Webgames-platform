@@ -1,0 +1,12 @@
+{% extends "rise_and_roll/layout.html" %}
+{% load static %}
+{% block extra_head %}<script defer src="{% static 'rise_and_roll/js/live.js' %}"></script>{% endblock %}
+{% block rise_content %}
+<header class="rr-header">
+  <h1>Rise &amp; Roll <small>Climb the Trail</small></h1>
+  <p>{{ team }} · {{ activity }}</p>
+</header>
+<p id="rr-announcement" class="rr-sr-only" role="status" aria-atomic="true"></p>
+{% include "rise_and_roll/live.html" %}
+<noscript><style>.rr-shell .rr-tabs { display: none; } .rr-shell .rr-tab-panel[hidden] { display: block; }</style></noscript>
+{% endblock %}

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'rise_and_roll/css/game.css' %}">{% endblock %}
 {% block title %}Teacher dashboard · Ludora{% endblock %}
 
 {% block content %}
@@ -43,6 +44,8 @@
 
       {% elif game.code == 'TREASURE_HUNT' %}
         app-game-card-cluebound
+      {% elif game.code == 'RISE_AND_ROLL' %}
+        rr-dashboard-card
       {% endif %}
 
       {% if not game.is_active %}
@@ -92,6 +95,7 @@
       {% else %}
 
         <h2>{{ game.title }}</h2>
+        {% if game.code == 'RISE_AND_ROLL' %}<p>Climb the Trail</p>{% endif %}
 
       {% endif %}
 
@@ -141,6 +145,9 @@
           >
             Create Session
           </a>
+
+        {% elif game.code == "RISE_AND_ROLL" %}
+          <a class="app-btn app-btn-game app-btn-gold" href="{% url 'sessions:create_session' game.id %}">Choose activity</a>
 
         {% else %}
 

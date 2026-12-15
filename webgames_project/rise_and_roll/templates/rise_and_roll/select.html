@@ -1,0 +1,53 @@
+{% extends "rise_and_roll/layout.html" %}
+{% block rise_content %}
+<header class="rr-header">
+  <h1>Rise &amp; Roll <small>Climb the Trail</small></h1>
+</header>
+<section class="rr-panel" aria-labelledby="rr-select">
+  <h2 id="rr-select">Choose a lesson</h2>
+  <form method="get" class="rr-controls">
+    <label for="rr-level">English level</label>
+    <select name="level" id="rr-level" required>
+      <option value="">Select a level</option>
+      {% for value, label in levels %}<option value="{{ value }}"{% if value == level %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit">Show activities</button>
+  </form>
+  {% if level %}
+    <form method="get" class="rr-controls">
+      <input type="hidden" name="level" value="{{ level }}">
+      <label for="rr-activity">Activity</label>
+      <select name="activity" id="rr-activity" required>
+        <option value="">Select an activity</option>
+        {% for item in activities %}<option value="{{ item.slug }}"{% if item == activity %} selected{% endif %}>{{ item.title }}</option>{% endfor %}
+      </select>
+      <button type="submit">Review activity</button>
+    </form>
+  {% elif not levels %}
+    <p>No active activities are available yet.</p>
+  {% endif %}
+</section>
+{% if activity %}
+<section class="rr-panel">
+  <h2>{{ activity.title }}</h2>
+  <p>{{ activity.description }} · {{ activity.focus }}</p>
+  <h3>Teacher instructions</h3>
+  <p>{{ activity.teacher_instructions }}</p>
+  <h3>Student instructions</h3>
+  <p>{{ activity.student_instructions }}</p>
+  <h3>{{ activity.board.title }} · {{ activity.board.size }} spaces plus Start</h3>
+  <ul class="rr-inline-list">
+  {% for space in activity.board.spaces.all %}
+    {% if space.kind != "NORMAL" %}
+    <li>{{ space.position }}: {{ space.get_kind_display }}{% if space.effect %} ({% if space.kind == "SHORTCUT" or space.kind == "TRAP" %}to space {{ space.effect }}{% else %}{{ space.effect|stringformat:"+d" }} spaces{% endif %}){% endif %}</li>
+    {% endif %}
+  {% endfor %}
+  </ul>
+  <p>{{ activity.challenges.count }} language challenges</p>
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="activity" value="{{ activity.slug }}">
+    <button type="submit">Create session</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "rise_and_roll/layout.html" %}
+{% block rise_content %}
+<header class="rr-header">
+  <a href="{% url 'sessions:teacher_lobby' session.join_code %}">Back to lobby and QR code</a>
+  <h1>Configure teams</h1>
+  <p>{{ run.configuration.title }} · Join code <strong>{{ session.join_code }}</strong></p>
+</header>
+<section class="rr-panel">
+  <h2>Automatic distribution</h2>
+  <p>Choose a target size. Teams are balanced so everyone has a reviewer.</p>
+  <form method="post" class="rr-controls">
+    {% csrf_token %}
+    <label for="rr-team-size">Target students per team</label>
+    <select name="size" id="rr-team-size"><option>3</option><option selected>4</option><option>5</option></select>
+    <button name="action" value="distribute">Distribute students</button>
+  </form>
+</section>
+<section class="rr-panel">
+  <h2>Student assignments</h2>
+  <p>{{ participants|length }} joined. Refresh to include new arrivals.</p>
+  {% for participant in participants %}
+  <form method="post" class="rr-controls">
+    {% csrf_token %}
+    <input type="hidden" name="participant" value="{{ participant.pk }}">
+    <label for="rr-team-{{ participant.pk }}">{{ participant.display_name }}</label>
+    <select id="rr-team-{{ participant.pk }}" name="team" required{% if not teams %} disabled{% endif %}>
+      <option value="">Unassigned</option>
+      {% for team in teams %}<option value="{{ team.pk }}"{% if participant.player.team_id == team.pk %} selected{% endif %}>{{ team }}</option>{% endfor %}
+    </select>
+    <button name="action" value="move"{% if not teams %} disabled{% endif %}>Move</button>
+  </form>
+  {% empty %}<p>No students have joined yet.</p>{% endfor %}
+</section>
+{% if teams %}
+<div class="rr-team-grid">
+  {% for team in teams %}
+  <section class="rr-panel">
+    <h2>{{ team }}</h2>
+    <ul>{% for player in team.players.all %}<li>{{ player }}</li>{% empty %}<li>No students</li>{% endfor %}</ul>
+  </section>
+  {% endfor %}
+</div>
+{% endif %}
+<form method="post" class="rr-panel">
+  {% csrf_token %}
+  <p>Assign everyone to a team of at least two. Starting locks team membership.</p>
+  <button name="action" value="start">Start game</button>
+</form>
+{% endblock %}

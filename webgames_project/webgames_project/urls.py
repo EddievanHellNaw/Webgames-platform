@@ -32,6 +32,7 @@ urlpatterns = [
     path("sessions/", include("sessions.urls")),
     
     path("fantasy-roles/", include("fantasy_roles.urls")),
+    path("rise-and-roll/", include("rise_and_roll.urls")),
     path("roleplay/", include("roleplay.urls"),),
 
     path(
