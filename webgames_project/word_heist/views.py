@@ -9,9 +9,12 @@ from django.views.decorators.http import require_http_methods
 from games.models import GameTemplate
 from sessions.models import GameSession
 
-from . import services
+from . import effects, services
 from .dominion import dominion_map
-from .models import BoardTemplate, HeistCrewMember, HeistTurn, MatchTreasure, VocabularyActivity, WordHeistRun
+from .models import (
+    BoardTemplate, GameplayMode, HeistCrewMember, HeistEvent, HeistFeature,
+    HeistTurn, MatchTreasure, VocabularyActivity, WordHeistRun,
+)
 from .rules import CREW_SIZES, GameError, coordinate
 
 Phase = services.Phase
@@ -21,6 +24,7 @@ class SetupForm(forms.Form):
     level = forms.ChoiceField()
     activity = forms.ModelChoiceField(queryset=VocabularyActivity.objects.none())
     board = forms.ModelChoiceField(queryset=BoardTemplate.objects.filter(is_active=True))
+    mode = forms.ChoiceField(choices=GameplayMode.choices, required=False)
 
     def __init__(self, data=None, *, level):
         super().__init__(data)
@@ -47,7 +51,8 @@ def select_activity(request, game_template=None):
         activity, board = form.cleaned_data["activity"], form.cleaned_data["board"]
         try:
             with transaction.atomic():
-                config = services.snapshot(activity, board)
+                config = services.snapshot(activity, board, form.cleaned_data["mode"] or GameplayMode.CLASSIC,
+                                           request.POST.getlist("disabled"))
                 session = GameSession.objects.create(
                     teacher=request.user, game_template=game_template, title=f"{activity.title} — Word Heist",
                 )
@@ -59,6 +64,9 @@ def select_activity(request, game_template=None):
     return render(request, "word_heist/select.html", {
         "form": form, "activity": activity, "board": board, "level": query.get("level"),
         "dice_sides": services.DICE_SIDES, "win": services.TREASURES_TO_WIN,
+        "modes": effects.MODE_CARDS, "selected_mode": query.get("mode", GameplayMode.CLASSIC),
+        "features": HeistFeature.objects.filter(is_active=True).order_by("is_supply", "name"),
+        "disabled": query.getlist("disabled"),
     })
 
 
@@ -123,7 +131,7 @@ def configure_teams(run, request):
             raise GameError("Unknown crew action.")
 
 
-def cell_rows(config, crews, treasures, legal):
+def cell_rows(config, crews, treasures, legal, specials):
     tokens = {}
     for crew in crews:
         tokens.setdefault(tuple(crew.position), []).append(crew)
@@ -135,6 +143,7 @@ def cell_rows(config, crews, treasures, legal):
             cells.append({
                 "coordinate": coordinate(point), "value": f"{row},{column}", "tokens": tokens.get(point, []),
                 "treasure": point in treasures, "legal": point in legal,
+                "special": specials.get(f"{row},{column}"),
             })
         rows.append(cells)
     return rows
@@ -163,7 +172,31 @@ def feedback(turn):
         "destination": coordinate(turn.destination), "captured": bool(turn.captured_id),
         "accepted": ", ".join(turn.challenge["answers"]), "explanation": turn.challenge["explanation"],
         "crew_id": turn.crew_id, "path": path,
+        "attempt": len(turn.attempts),
     }
+
+
+def special_spaces(match, config):
+    state = match.special_state
+    blocked = state.get("disabled") or effects.active(match)
+    result = {}
+    for key, code in config.get("spaces", {}).items():
+        coordinates = tuple(map(int, key.split(",")))
+        feature = config["features"].get(code, {
+            "name": "Mystery event", "icon": "?", "description": "A successful landing draws a random global event.",
+        })
+        spent = key in state.get("consumed", {})
+        status = "Already used" if spent else "Temporarily unavailable" if blocked else "Available"
+        if state.get("disabled") and not spent:
+            status = "Disabled by teacher"
+        result[key] = {**feature, "coordinate": coordinate(coordinates), "status": status,
+                       "unavailable": spent or bool(blocked)}
+    return result
+
+
+def available_supplies(match, config, crew):
+    return [{**config["features"][code], "uses": uses}
+            for code, uses in effects.inventory(match, crew.side).items() if uses]
 
 
 def match_context(match, member=None):
@@ -182,26 +215,37 @@ def match_context(match, member=None):
         crew.location = coordinate(crew.position)
     playing = match.run.session.status == GameSession.Status.ACTIVE and not match.completed_at
     mine = bool(playing and turn and member and turn.member_id == member.pk)
+    specials = special_spaces(match, config)
+    supply = available_supplies(match, config, member.crew) if member else []
     legal = services.legal_destinations(turn, config) if mine and turn.phase == Phase.DESTINATION else {}
     moves = {}
     for point, (direction, distance) in legal.items():
-        moves.setdefault(direction, []).append((f"{point[0]},{point[1]}", distance, coordinate(point)))
+        key = f"{point[0]},{point[1]}"
+        moves.setdefault(direction, []).append((key, distance, coordinate(point), specials.get(key)))
     latest = turn if turn and turn.correct is not None else match.turns.filter(
         phase=Phase.COMPLETED, answered_at__isnull=False,
     ).select_related("member__participant").first()
     teammate_turn = bool(turn and member and member.crew_id == turn.crew_id)
     challenge_visible = turn and (member is None or teammate_turn)
+    feature = effects.applied(turn) if turn else {}
+    categories = {axis: bank[0]["category"] for axis, bank in config["banks"].items()}
+    for crew in crews:
+        crew.supplies = available_supplies(match, config, crew) if member is None else []
+    active = effects.active(match) if playing else {}
     return {
         "match": match, "turn": turn, "crews": crews, "mine": mine, "playing": playing,
         "challenge": public_challenge(turn.challenge) if challenge_visible else None,
         "teammate_turn": teammate_turn,
         "destination": coordinate(turn.destination) if turn and turn.destination else "",
-        "feedback": feedback(latest), "rows": cell_rows(config, crews, unclaimed, legal),
+        "feedback": feedback(latest), "rows": cell_rows(config, crews, unclaimed, legal, specials),
         "moves": moves, "remaining": [coordinate(point) for point in sorted(unclaimed)],
         "width": config["width"], "activity": config["activity"], "board": config["board"],
         "student_instructions": config["student_instructions"], "background": config["background"],
-        "theme": config["theme"], "vertical": config["banks"]["vertical"][0]["category"],
-        "horizontal": config["banks"]["horizontal"][0]["category"],
+        "theme": config["theme"], "vertical": categories[effects.direction_axis("vertical", feature)],
+        "horizontal": categories[effects.direction_axis("horizontal", feature)],
+        "categories": categories, "feature": feature, "specials": specials.values(), "supply": supply,
+        "inside": mine and bool(effects.inventory(match, member.crew.side).get(effects.INSIDE)),
+        "active_effect": active,
     }
 
 
@@ -223,27 +267,50 @@ def student(request, join_code):
     if request.method == "POST":
         try:
             action = request.POST.get("action")
-            value = request.POST.get("destination" if action == "select" else "answer", "")
-            services.play(match.pk, posted_int(request, "turn"), action, participant_id=participant_id, value=value)
+            value = request.POST.get("answer", "")
+            if action == "select":
+                value = request.POST.get("destination", "") + "|" + request.POST.get("category", "")
+            attempt = posted_int(request, "attempt") if "attempt" in request.POST else 1
+            services.play(match.pk, posted_int(request, "turn"), action, participant_id=participant_id,
+                          value=value, attempt=attempt)
         except GameError as error:
             messages.error(request, str(error))
         return redirect("word_heist:student", join_code=join_code)
     context = match_context(match, member)
-    context.update({"session": session, "member": member, "celebrations": celebrations([match])})
+    context.update({"session": session, "member": member, "celebrations": celebrations([match], member.crew_id)})
     template = "live" if request.headers.get("HX-Request") == "true" else "student"
     return render(request, f"word_heist/{template}.html", context)
 
 
-def celebrations(matches):
+def celebrations(matches, audience=None):
     by_match = {match.pk: match for match in matches}
+    notices = []
     captures = HeistTurn.objects.filter(match_id__in=by_match, captured__isnull=False).select_related("crew")
     for turn in captures.order_by("completed_at", "pk"):
         match = by_match[turn.match_id]
-        yield {"key": f"crown-{turn.pk}", "title": f"{turn.crew} captured a crown",
-               "tone": "gold", "match": match.number, "time": turn.completed_at}
+        notices.append({"key": f"crown-{turn.pk}", "title": f"{turn.crew} captured a crown",
+                        "tone": "gold", "match": match.number, "time": turn.completed_at})
         if match.winner_id == turn.crew_id and match.completed_at == turn.completed_at:
-            yield {"key": f"winner-{match.pk}", "title": f"{turn.crew} win!",
-                   "tone": f"side-{turn.crew.side}", "match": match.number, "time": turn.completed_at}
+            notices.append({"key": f"winner-{match.pk}", "title": f"{turn.crew} win!",
+                            "tone": f"side-{turn.crew.side}", "match": match.number, "time": turn.completed_at})
+    events = HeistEvent.objects.filter(match_id__in=by_match, code__in=[
+        "GLOBAL_EVENT_ACTIVATED", "GLOBAL_EVENT_EXPIRED", "GLOBAL_EVENT_CANCELLED",
+        "SUPPLY_COLLECTED", "GLOBAL_EVENT_UNAVAILABLE", "CREW_ABILITY_USED",
+    ]).order_by("pk")
+    for event in events:
+        details = event.details
+        private = details.get("audience")
+        if private and audience is not None and private != audience:
+            continue
+        card = event.code in ("GLOBAL_EVENT_ACTIVATED", "SUPPLY_COLLECTED")
+        notices.append({
+            "key": f"feature-{event.pk}", "title": event.action, "tone": "gold",
+            "time": event.created_at, "match": by_match[event.match_id].number,
+            "feature": details.get("feature"), "crew": details.get("crew"),
+            "notice": details.get("notice", ""), "uses": details.get("uses"),
+            "card": bool(audience and card),
+        })
+    return sorted(notices, key=lambda notice: notice["time"])
 
 
 @login_required
@@ -281,13 +348,15 @@ def monitor(request, join_code, match_id=None):
         summaries.append(summary)
     dominion = None
     if match_id is None:
-        captures = MatchTreasure.objects.filter(match__run=run, owner__isnull=False).values_list(
-            "row", "column", "owner__side",
-        )
+        captures = [(*(origin or (row, column)), side)
+                    for row, column, origin, side in MatchTreasure.objects.filter(
+                        match__run=run, owner__isnull=False,
+                    ).values_list("row", "column", "origin", "owner__side")]
         dominion = dominion_map(run.configuration, len(summaries), captures)
     template = "monitor_live" if request.headers.get("HX-Request") == "true" else "monitor"
     return render(request, f"word_heist/{template}.html", {
         "session": session, "summaries": summaries, "run": run,
         "detail": match_id is not None, "monitor_url": request.path, "dominion": dominion,
         "celebrations": celebrations([summary["match"] for summary in summaries]),
+        "mode_label": GameplayMode(run.configuration.get("mode", GameplayMode.CLASSIC)).label,
     })

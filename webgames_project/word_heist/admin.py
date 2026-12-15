@@ -1,6 +1,9 @@
 from django.contrib import admin
 
-from .models import BoardTemplate, ChallengeCategory, TreasurePlacement, VocabularyActivity, VocabularyChallenge
+from .models import (
+    BoardSpecialSpace, BoardTemplate, ChallengeCategory, HeistFeature,
+    TreasurePlacement, VocabularyActivity, VocabularyChallenge,
+)
 
 
 class TreasureInline(admin.TabularInline):
@@ -26,3 +29,5 @@ class ChallengeAdmin(admin.ModelAdmin):
 
 
 admin.site.register(ChallengeCategory)
+admin.site.register(HeistFeature)
+admin.site.register(BoardSpecialSpace)

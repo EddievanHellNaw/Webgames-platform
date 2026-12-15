@@ -7,10 +7,12 @@
       <div class="wh-cell{% if cell.legal %} wh-legal{% endif %}" data-wh-coordinate="{{ cell.coordinate }}">
         <span class="wh-coordinate" aria-hidden="true">{{ cell.coordinate }}</span>
         {% if cell.treasure %}<span class="wh-treasure" aria-hidden="true">♛</span>{% endif %}
+        {% if cell.special %}<span class="wh-special{% if cell.special.unavailable %} is-unavailable{% endif %}"
+          title="{{ cell.special.name }} · {{ cell.special.status }}" aria-hidden="true">{{ cell.special.icon|default:"◆" }}</span>{% endif %}
         {% for crew in cell.tokens %}
           <span class="wh-token wh-side-{{ crew.side }}" data-wh-token="{{ crew.pk }}" aria-hidden="true">{% if crew.side == 0 %}R{% else %}F{% endif %}</span>
         {% endfor %}
-        {% if cell.legal %}<button class="wh-square" type="button" data-wh-square="{{ cell.value }}" aria-label="Select {{ cell.coordinate }}" aria-pressed="false" hidden></button>{% endif %}
+        {% if cell.legal %}<button class="wh-square" type="button" data-wh-square="{{ cell.value }}" aria-label="Select {{ cell.coordinate }}{% if cell.special %} — {{ cell.special.name }}, {{ cell.special.status }}{% endif %}" aria-pressed="false" hidden></button>{% endif %}
       </div>
     {% endfor %}{% endfor %}
   </div>

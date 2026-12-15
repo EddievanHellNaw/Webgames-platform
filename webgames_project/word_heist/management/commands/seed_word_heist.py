@@ -1,7 +1,11 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from word_heist.models import BoardTemplate, ChallengeCategory, VocabularyActivity, VocabularyChallenge
+from word_heist import effects
+from word_heist.models import (
+    BoardSpecialSpace, BoardTemplate, ChallengeCategory, GameplayMode, HeistFeature,
+    VocabularyActivity, VocabularyChallenge,
+)
 
 Format = VocabularyChallenge.Format
 
@@ -79,6 +83,39 @@ def seed_board():
     if created:
         for row, column in [(0, 5), (2, 7), (4, 4), (7, 3), (9, 2)]:
             board.treasures.create(row=row, column=column)
+    seed_special_spaces(board)
+
+
+FEATURES = (
+    (effects.LOCKDOWN, "Security Lockdown", "⚠", 2, 2, "The guards have been alerted. Every step counts.", "Both crews can move at most two spaces per turn."),
+    (effects.BLACKOUT, "Security Blackout", "ϟ", 1, 2, "The lights are out. Make your move before security returns.", "Both crews can move up to two spaces farther than their roll."),
+    (effects.CIPHER, "Cracked Cipher", "⇄", 2, 1, "Someone has scrambled the code. Nothing works the way it used to.", "Horizontal and vertical moves swap their vocabulary categories."),
+    (effects.FORTUNE, "Fortune's Favor", "⚄", 2, 1, "Luck is on your side tonight.", "Both crews roll two dice and keep the higher result."),
+    (effects.TRANSFER, "Treasure Transfer", "♛", 0, 1, "Security has moved one of the treasures. Find its new location.", "One uncaptured crown moves to an empty square."),
+    (effects.ESCAPE, "The Great Escape", "⇆", 0, 1, "A clever diversion has turned the entire heist upside down.", "The crews swap token positions without exchanging crowns or abilities."),
+    (effects.INSIDE, "Inside Information", "✉", 0, 1, "A reliable informant revealed another way to crack the code.", "Choose either challenge category before locking a move."),
+    (effects.KEY, "Skeleton Key", "⚿", 0, 1, "Every locked door has another way in.", "Retry a missed question with a different challenge from the same category."),
+)
+
+
+def seed_special_spaces(board):
+    features = {}
+    for code, name, icon, duration, value, flavor, description in FEATURES:
+        features[code], _ = HeistFeature.objects.get_or_create(code=code, defaults={
+            "name": name, "icon": icon, "duration": duration, "value": value,
+            "flavor": flavor, "description": description, "is_supply": code in effects.SUPPLIES,
+        })
+    coordinates = [(1, 2), (8, 7), (3, 3), (6, 6), (5, 1), (4, 8)]
+    for index, ((row, column), event) in enumerate(zip(coordinates, FEATURES[:6], strict=True)):
+        assignments = {
+            GameplayMode.FIXED: features[event[0]], GameplayMode.MYSTERY: None,
+            GameplayMode.SUPPLY: features[effects.KEY if index % 2 else effects.INSIDE],
+        }
+        for mode, feature in assignments.items():
+            space = BoardSpecialSpace(board=board, mode=mode, row=row, column=column, feature=feature)
+            if not board.special_spaces.filter(mode=mode, row=row, column=column).exists():
+                space.clean()
+                space.save()
 
 
 def seed_activity(title, level, description, focus, objectives, vertical, horizontal):

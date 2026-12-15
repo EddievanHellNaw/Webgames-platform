@@ -1,4 +1,17 @@
 {% for event in celebrations %}
   <span hidden data-wh-celebration="{{ event.key }}" data-wh-tone="{{ event.tone }}"
-        data-wh-time="{{ event.time|date:'U' }}" data-wh-match="Match {{ event.match }}">{{ event.title }}</span>
+        data-wh-time="{{ event.time|date:'U' }}" data-wh-match="Match {{ event.match }}"
+        data-wh-notice="{{ event.notice }}">{{ event.title }}</span>
+  {% if event.card %}
+  <template data-wh-event-card="{{ event.key }}" data-wh-title="{{ event.feature.name }}">
+    <div class="wh-event-card">
+      {% if event.feature.artwork %}<img src="{{ event.feature.artwork }}" alt="">{% else %}<span aria-hidden="true">{{ event.feature.icon }}</span>{% endif %}
+      <p><strong>{% if event.uses %}Supply acquired{% else %}Global event{% endif %}</strong></p>
+      {% if event.feature.flavor %}<p>{{ event.feature.flavor }}</p>{% endif %}
+      <p>{{ event.feature.description }}</p>
+      {% if event.notice %}<p>{{ event.notice }}</p>{% endif %}
+      <p>{% if event.uses %}Uses: {{ event.uses }}{% elif event.feature.duration %}{{ event.feature.duration }} turn{{ event.feature.duration|pluralize }} per crew{% else %}Instantaneous{% endif %} · {{ event.crew }}</p>
+    </div>
+  </template>
+  {% endif %}
 {% endfor %}

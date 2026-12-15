@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Word Heist · Ludora{% endblock %}
-{% block game_theme_css %}<link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}?v=standard-motion">{% endblock %}
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}?v=heist-events">{% endblock %}
 {% block extra_head %}
   <script src="{% static 'webgames/js/board-steps.js' %}" defer></script>
-  <script src="{% static 'word_heist/js/pace.js' %}?v=standard-motion" defer></script>
+  <script src="{% static 'word_heist/js/pace.js' %}?v=heist-event-cards" defer></script>
   <script src="{% static 'word_heist/js/live.js' %}?v=board-focus" defer></script>
 {% endblock %}
 {% block content %}

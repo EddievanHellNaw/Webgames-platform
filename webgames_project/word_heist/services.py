@@ -9,7 +9,8 @@ from django.utils import timezone
 
 from sessions.models import GameSession
 
-from .models import HeistCrewMember, HeistEvent, HeistMatch, HeistTurn, MatchTreasure
+from . import effects
+from .models import GameplayMode, HeistCrewMember, HeistEvent, HeistMatch, HeistTurn, MatchTreasure
 from .rules import CREWS, CREW_SIZES, GameError, destinations, normalize
 
 DICE_SIDES = 6
@@ -44,7 +45,7 @@ def challenge_banks(activity):
     return banks
 
 
-def snapshot(activity, board):
+def snapshot(activity, board, mode=GameplayMode.CLASSIC, disabled=()):
     starts = [board.raven_start, board.fox_start]
     treasures = list(board.treasures.values_list("row", "column"))
     if not (2 <= board.width <= 26 and 2 <= board.height <= 26):
@@ -58,6 +59,7 @@ def snapshot(activity, board):
         "board": board.name, "width": board.width, "height": board.height, "starts": starts,
         "treasures": treasures, "theme": board.theme, "background": board.background.url if board.background else "",
         "dice_sides": DICE_SIDES, "win": TREASURES_TO_WIN, "banks": challenge_banks(activity),
+        **effects.snapshot(board, mode, disabled),
     }
 
 
@@ -147,31 +149,68 @@ def begin_turn(match, crew, number):
 
 
 def legal_destinations(turn, config):
-    return destinations(turn.start, turn.dice, config["width"], config["height"])
+    return destinations(turn.start, turn.allowance or turn.dice, config["width"], config["height"])
 
 
 def roll(turn, config, _):
-    turn.dice = randbelow(config["dice_sides"]) + 1
+    feature = effects.applied(turn)
+    count = 2 if feature.get("code") == effects.FORTUNE else 1
+    turn.dice_results = [randbelow(config["dice_sides"]) + 1 for _ in range(count)]
+    turn.dice = max(turn.dice_results)
+    turn.allowance = effects.movement_allowance(turn.dice, feature)
     turn.rolled_at = timezone.now()
     turn.phase = Phase.DESTINATION
-    turn.save(update_fields=["dice", "rolled_at", "phase"])
+    turn.save(update_fields=["dice", "dice_results", "allowance", "rolled_at", "phase"])
 
 
 def select(turn, config, raw_target):
+    raw_target, _, override = raw_target.partition("|")
     try:
         target = tuple(map(int, raw_target.split(",")))
         direction, distance = legal_destinations(turn, config)[target]
     except (ValueError, KeyError) as error:
         raise GameError("Select a highlighted destination.") from error
     axis = "vertical" if target[1] == turn.start[1] else "horizontal"
-    bank = config["banks"][axis]
-    used = set(turn.match.turns.exclude(challenge=None).values_list("challenge__id", flat=True))
-    fresh = [challenge for challenge in bank if challenge["id"] not in used]
-    turn.challenge = random.choice(fresh or bank)
+    applied_axis = effects.direction_axis(axis, effects.applied(turn))
+    if override:
+        if override not in config["banks"]:
+            raise GameError("Choose one of the two vocabulary categories.")
+        effects.consume(turn, config, effects.INSIDE)
+        applied_axis = override
+    turn.axis = applied_axis
+    turn.challenge = draw_challenge(turn, config["banks"][applied_axis])
     turn.destination, turn.direction, turn.distance = target, direction, distance
     turn.selected_at = timezone.now()
     turn.phase = Phase.ANSWER
-    turn.save(update_fields=["challenge", "destination", "direction", "distance", "selected_at", "phase"])
+    turn.save(update_fields=["challenge", "destination", "direction", "distance", "selected_at", "phase", "axis"])
+    if applied_axis != axis:
+        effects.log(turn, "CHALLENGE_CATEGORY_CHANGED", "Challenge category changed",
+                    original_axis=axis, applied_axis=applied_axis)
+
+
+def draw_challenge(turn, bank):
+    used = set(turn.match.turns.exclude(challenge=None).values_list("challenge__id", flat=True))
+    fresh = [challenge for challenge in bank if challenge["id"] not in used]
+    return random.choice(fresh or bank)
+
+
+def retry_bank(turn, config):
+    if len(turn.attempts) != 1 or not effects.inventory(turn.match, turn.crew.side).get(effects.KEY):
+        return []
+    return [challenge for challenge in config["banks"].get(turn.axis, [])
+            if challenge["id"] != turn.challenge["id"]]
+
+
+def retry(turn, config, _):
+    bank = retry_bank(turn, config)
+    if not bank:
+        raise GameError("No different challenge is available for a retry.")
+    effects.consume(turn, config, effects.KEY)
+    turn.challenge = draw_challenge(turn, bank)
+    turn.correct = None
+    turn.phase = Phase.ANSWER
+    turn.save(update_fields=["challenge", "correct", "phase"])
+    effects.log(turn, "CHALLENGE_RETRY_STARTED", "Skeleton Key retry started", challenge=turn.challenge["id"])
 
 
 def answer(turn, config, text):
@@ -180,9 +219,16 @@ def answer(turn, config, text):
     turn.answer = text.strip()
     turn.correct = normalize(text) in {normalize(value) for value in turn.challenge["answers"]}
     turn.answered_at = timezone.now()
-    turn.phase = Phase.RESOLVING
-    turn.save(update_fields=["answer", "correct", "answered_at", "phase"])
-    if turn.correct:
+    turn.attempts.append({
+        "challenge": turn.challenge, "answer": turn.answer, "correct": turn.correct,
+        "at": turn.answered_at.isoformat(),
+    })
+    retried = len(turn.attempts) > 1
+    turn.phase = Phase.RETRY if not turn.correct and retry_bank(turn, config) else Phase.RESOLVING
+    turn.save(update_fields=["answer", "correct", "answered_at", "phase", "attempts"])
+    if retried:
+        effects.log(turn, "CHALLENGE_RETRY_COMPLETED", "Skeleton Key retry completed", correct=turn.correct)
+    if turn.correct or retried:
         complete(turn, config)
 
 
@@ -202,10 +248,13 @@ def complete(turn, config):
         turn.crew.position = turn.final
         turn.crew.save(update_fields=["position"])
         turn.captured = capture(turn)
+        effects.landing(turn, config)
     turn.phase = Phase.COMPLETED
     turn.completed_at = timezone.now()
     turn.save(update_fields=["final", "captured", "phase", "completed_at", "correct", "teacher_override"])
-    if turn.crew.loot.count() >= config["win"]:
+    won = turn.crew.loot.count() >= config["win"]
+    effects.finish_turn(turn, ending=won)
+    if won:
         turn.match.winner = turn.crew
         turn.match.completed_at = turn.completed_at
         turn.match.save(update_fields=["winner", "completed_at"])
@@ -234,14 +283,24 @@ STUDENT_ACTIONS = {
     (Phase.ANSWER, "answer"): answer,
     (Phase.RESOLVING, "continue"): continue_turn,
     (Phase.RESOLVING, "dispute"): dispute,
+    (Phase.RETRY, "retry"): retry,
+    (Phase.RETRY, "continue"): continue_turn,
 }
 
 
 def teacher_action(turn, config, action):
     if action == "end_match":
+        effects.expire(turn)
         turn.match.completed_at = timezone.now()
         turn.match.save(update_fields=["completed_at"])
         turn.match.events.create(turn=turn, action="Teacher ended match")
+        return
+    if action in ("cancel_effect", "disable_spaces"):
+        effects.teacher_control(turn, action)
+        return
+    if action == "end_retry" and turn.phase == Phase.RETRY:
+        complete(turn, config)
+        effects.log(turn, "CHALLENGE_RETRY_DECLINED", "Teacher ended retry decision")
         return
     if action == "skip":
         if turn.disputed:
@@ -258,7 +317,7 @@ def teacher_action(turn, config, action):
 
 
 @transaction.atomic
-def play(match_id, turn_id, action, *, participant_id=None, teacher_id=None, value=""):
+def play(match_id, turn_id, action, *, participant_id=None, teacher_id=None, value="", attempt=1):
     # Match-first write serializes concurrent submissions, including SQLite.
     if not HeistMatch.objects.filter(pk=match_id, winner=None).update(revision=F("revision") + 1):
         raise GameError("This match has finished.")
@@ -276,6 +335,8 @@ def play(match_id, turn_id, action, *, participant_id=None, teacher_id=None, val
     handler = STUDENT_ACTIONS.get((turn.phase, action))
     if participant_id != turn.member.participant_id or handler is None:
         raise GameError("Only the active student can take the current action.")
+    if action == "answer" and attempt != len(turn.attempts) + 1:
+        raise GameError("This challenge attempt is no longer current.")
     handler(turn, config, value)
 
 
@@ -288,8 +349,12 @@ def end(session_id):
     if count:
         matches = HeistMatch.objects.filter(run__session_id=session_id, completed_at=None, started_at__isnull=False)
         matches.update(completed_at=now)
+        closed_matches = HeistMatch.objects.filter(run__session_id=session_id, completed_at=now)
+        for match in closed_matches:
+            if effects.active(match):
+                effects.expire(match.turns.select_related("crew", "member").first())
         HeistEvent.objects.bulk_create(
             HeistEvent(match_id=pk, action="Teacher ended session")
-            for pk in HeistMatch.objects.filter(run__session_id=session_id, completed_at=now).values_list("pk", flat=True)
+            for pk in closed_matches.values_list("pk", flat=True)
         )
     return count

@@ -229,6 +229,27 @@
 }
 #wh-teacher-tools summary { cursor: pointer; font-weight: 700; }
 .wh-monitor-action { margin-block: .7rem; }
+.wh-mode-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .5rem; }
+.wh-mode-card, .wh-effect { border: 1px solid #8d7449; border-radius: .5rem; padding: .6rem; }
+.wh-mode-card { display: grid; gap: .35rem; cursor: pointer; }
+.wh-mode-card:has(input:checked) { border-color: var(--wh-gold); background: #40324a; }
+.wh-feature-pool { margin-block: .65rem; }
+.wh-feature-pool label { display: block; margin-block: .3rem; }
+@supports selector(form:has(input:checked)) {
+  form:has(.wh-mode-picker) [data-wh-pool] { display: none; }
+  form:has([name="mode"]:is([value="fixed"], [value="mystery"]):checked) [data-wh-pool="event"],
+  form:has([name="mode"][value="supply"]:checked) [data-wh-pool="supply"] { display: block; }
+}
+.wh-effect { margin-block: .55rem; background: #202d4a; }
+.wh-effect :is(p, ul) { margin-block: .35rem; }
+.wh-special { color: #f5cf83; font-weight: 800; }
+.wh-special.is-unavailable { opacity: .55; text-decoration: line-through; }
+.wh-event-card { background: #f5e6c8; color: #0e1b3a; padding: .65rem; border-radius: .6rem; }
+.wh-event-card > span { font-size: 1.6rem; }
+.wh-event-card > img { display: block; max-width: 100%; max-height: 8rem; object-fit: contain; }
+.wh-event-card p { margin-block: .35rem; }
+.wh-popup-dice { display: flex; justify-content: center; gap: .65rem; }
+.wh-popup-dice .wh-popup-die { margin-inline: 0; }
 #wh-turn-dialog, #wh-celebration:not(:empty) {
   border: 1px solid var(--wh-notice-color, var(--wh-gold));
   border-radius: 1rem;
@@ -257,7 +278,9 @@
   font-variant-numeric: tabular-nums;
   color: #ffe4ad;
 }
-.wh-popup-die.is-rolling { animation: fr-dice-shake .10s linear infinite; }
+@media (prefers-reduced-motion: no-preference) {
+  .wh-popup-die.is-rolling { animation: fr-dice-shake .10s linear infinite; }
+}
 #wh-celebration:not(:empty) {
   position: fixed;
   z-index: 20;

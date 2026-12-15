@@ -106,6 +106,60 @@ class TreasurePlacement(models.Model):
         return coordinate((self.row, self.column))
 
 
+class GameplayMode(models.TextChoices):
+    CLASSIC = "classic", "Classic"
+    FIXED = "fixed", "Fixed Events"
+    MYSTERY = "mystery", "Mystery Events"
+    SUPPLY = "supply", "Supply Spaces"
+
+
+class HeistFeature(models.Model):
+    """Reusable event or supply definition; runs snapshot it by code."""
+
+    code = models.CharField(max_length=40, unique=True)
+    name = models.CharField(max_length=100)
+    description = models.TextField()
+    flavor = models.TextField(blank=True)
+    icon = models.CharField(max_length=12, blank=True)
+    artwork = models.ImageField(upload_to="word_heist/features/", blank=True)
+    duration = models.PositiveSmallIntegerField(default=0)
+    value = models.PositiveSmallIntegerField(default=1)
+    is_supply = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.name
+
+
+class BoardSpecialSpace(models.Model):
+    board = models.ForeignKey(BoardTemplate, models.CASCADE, related_name="special_spaces")
+    row = models.PositiveSmallIntegerField()
+    column = models.PositiveSmallIntegerField()
+    mode = models.CharField(max_length=10, choices=GameplayMode.choices)
+    feature = models.ForeignKey(HeistFeature, models.PROTECT, null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("board", "mode", "row", "column"), name="wh_unique_special_space")]
+
+    def clean(self):
+        super().clean()
+        if not self.board_id or self.row is None or self.column is None:
+            return
+        point = [self.row, self.column]
+        board = self.board
+        if (not 0 <= self.row < board.height or not 0 <= self.column < board.width
+                or point in [board.raven_start, board.fox_start]
+                or board.treasures.filter(row=self.row, column=self.column).exists()):
+            raise ValidationError("A special space must be on an empty square, outside crew starts.")
+        if self.mode == GameplayMode.CLASSIC:
+            raise ValidationError("Classic has no special spaces.")
+        if self.mode == GameplayMode.MYSTERY:
+            if self.feature_id:
+                raise ValidationError("Mystery spaces draw from the event pool.")
+        elif not self.feature_id or self.feature.is_supply != (self.mode == GameplayMode.SUPPLY):
+            raise ValidationError("Select a feature compatible with this mode.")
+
+
 class WordHeistRun(models.Model):
     session = models.OneToOneField("game_sessions.GameSession", models.CASCADE, related_name="word_heist_run")
     configuration = models.JSONField()
@@ -118,6 +172,7 @@ class HeistMatch(models.Model):
     winner = models.ForeignKey("HeistCrew", models.SET_NULL, null=True, related_name="+")
     started_at = models.DateTimeField(null=True)
     completed_at = models.DateTimeField(null=True)
+    special_state = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ("number",)
@@ -150,6 +205,7 @@ class MatchTreasure(models.Model):
     match = models.ForeignKey(HeistMatch, models.CASCADE, related_name="treasures")
     row = models.PositiveSmallIntegerField()
     column = models.PositiveSmallIntegerField()
+    origin = models.JSONField(null=True, blank=True)
     owner = models.ForeignKey(HeistCrew, models.SET_NULL, null=True, related_name="loot")
 
     class Meta:
@@ -161,6 +217,7 @@ class HeistTurn(models.Model):
         ROLL = "roll", "Waiting for roll"
         DESTINATION = "destination", "Choosing a destination"
         ANSWER = "answer", "Waiting for answer"
+        RETRY = "retry", "Deciding whether to retry"
         RESOLVING = "resolving", "Resolving"
         COMPLETED = "completed", "Completed"
 
@@ -171,6 +228,10 @@ class HeistTurn(models.Model):
     phase = models.CharField(max_length=16, choices=Phase.choices, default=Phase.ROLL)
     start = models.JSONField()
     dice = models.PositiveSmallIntegerField(null=True)
+    dice_results = models.JSONField(default=list, blank=True)
+    allowance = models.PositiveSmallIntegerField(null=True)
+    axis = models.CharField(max_length=10, blank=True)
+    attempts = models.JSONField(default=list, blank=True)
     direction = models.CharField(max_length=5, blank=True)
     distance = models.PositiveSmallIntegerField(null=True)
     destination = models.JSONField(null=True)
@@ -196,6 +257,8 @@ class HeistEvent(models.Model):
     match = models.ForeignKey(HeistMatch, models.CASCADE, related_name="events")
     turn = models.ForeignKey(HeistTurn, models.SET_NULL, null=True, related_name="events")
     action = models.CharField(max_length=60)
+    code = models.CharField(max_length=40, blank=True)
+    details = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -2,9 +2,10 @@
      hx-get="{% url 'word_heist:student' session.join_code %}" hx-trigger="every 3s, wh:refresh" hx-swap="outerHTML"{% endif %}>
   {% include "word_heist/celebrations.html" %}
   <span hidden data-wh-turn="{{ turn.pk }}" data-wh-phase="{{ turn.phase }}" data-wh-player="{{ turn.member.participant }}"
-        data-wh-die="{{ turn.dice|default_if_none:'' }}" data-wh-active="{{ playing|yesno:'yes,no' }}"></span>
+        data-wh-die="{{ turn.dice|default_if_none:'' }}" data-wh-dice="{{ turn.dice_results|join:',' }}"
+        data-wh-attempt="{{ turn.attempts|length|add:1 }}" data-wh-active="{{ playing|yesno:'yes,no' }}"></span>
   {% if feedback %}
-    <span hidden data-wh-outcome="{{ match.pk }}-{{ feedback.number }}-{{ feedback.correct|yesno:'yes,no' }}"
+    <span hidden data-wh-outcome="{{ match.pk }}-{{ feedback.number }}-{{ feedback.attempt }}-{{ feedback.correct|yesno:'yes,no' }}"
           data-wh-correct="{{ feedback.correct|yesno:'yes,no' }}">
       {% if feedback.correct %}{{ feedback.student }} moves to {{ feedback.destination }}.
       {% else %}No movement. Accepted: {{ feedback.accepted }}.{% endif %} {{ feedback.explanation }}
@@ -14,7 +15,10 @@
     {% if match.winner %}<strong>{{ match.winner }} win!</strong>
     {% elif not playing %}<strong>Match ended.</strong>
     {% else %}<strong>Turn {{ turn.number }} · {{ turn.member.participant }}{% if mine %} (you){% endif %}</strong> · {{ turn.get_phase_display }}
-    {% if turn.dice %}<span class="wh-die">Die: {{ turn.dice }}</span>{% endif %}
+    {% if turn.dice %}
+      <span class="wh-die">{% if turn.dice_results|length > 1 %}Dice: {{ turn.dice_results|join:" and " }} · Kept {{ turn.dice }}{% else %}Die: {{ turn.dice }}{% endif %}</span>
+      {% if turn.allowance and turn.allowance != turn.dice %}<span>Movement allowance: {{ turn.allowance }} spaces{% if feature %} · {{ feature.name }}{% endif %}</span>{% endif %}
+    {% endif %}
     {% endif %}
   </div>
   <div class="wh-tabs" focusgroup="tablist nomemory" aria-label="Game views" hidden>
@@ -24,6 +28,7 @@
   <section id="wh-board-panel" class="wh-panel" data-wh-panel>
     <h2>Board</h2>
     {% include "word_heist/scores.html" %}
+    {% include "word_heist/active_effect.html" %}
     <p class="wh-directions">↑ ↓ North / South: {{ vertical }} <span>← → East / West: {{ horizontal }}</span></p>
     {% if mine and turn.phase == "roll" %}
       <form method="post">{% csrf_token %}<input type="hidden" name="turn" value="{{ turn.pk }}">
@@ -37,13 +42,26 @@
           <option value="">Choose a destination</option>
           {% for direction, options in moves.items %}
             <optgroup label="{{ direction }}">
-              {% for value, distance, name in options %}
-                <option value="{{ value }}">{{ direction }} · {{ distance }} space{{ distance|pluralize }} · {{ name }}</option>
+              {% for value, distance, name, special in options %}
+                <option value="{{ value }}">{{ direction }} · {{ distance }} space{{ distance|pluralize }} · {{ name }}{% if special %} — {{ special.name }} ({{ special.status }}){% endif %}</option>
               {% endfor %}
             </optgroup>
           {% endfor %}
         </select>
+        {% if inside %}
+        <label for="wh-category">Inside Information</label>
+        <select id="wh-category" name="category">
+          <option value="">Keep the direction’s category</option>
+          {% for axis, category in categories.items %}<option value="{{ axis }}">Use ability: {{ category }}</option>{% endfor %}
+        </select>
+        {% endif %}
         <button name="action" value="select">Confirm destination</button>
+      </form>
+    {% elif playing and turn.phase == "retry" and mine %}
+      <form method="post" class="wh-controls">{% csrf_token %}
+        <input type="hidden" name="turn" value="{{ turn.pk }}">
+        <button id="wh-use-key" name="action" value="retry">Use Skeleton Key</button>
+        <button name="action" value="continue">End Turn</button>
       </form>
     {% elif playing and turn.phase == "resolving" and mine and not turn.disputed %}
       <form method="post" class="wh-controls">{% csrf_token %}
@@ -53,6 +71,8 @@
       </form>
     {% endif %}
     {% include "word_heist/board.html" %}
+    {% include "word_heist/special_spaces.html" %}
+    {% include "word_heist/supplies.html" %}
     {% include "word_heist/feedback.html" %}
     <p>{{ student_instructions }}</p>
   </section>
@@ -67,6 +87,7 @@
         {% if mine %}
         <form method="post">{% csrf_token %}
           <input type="hidden" name="turn" value="{{ turn.pk }}">
+          <input type="hidden" name="attempt" value="{{ turn.attempts|length|add:1 }}">
           <p>Say your answer aloud before submitting it.</p>
           {% if challenge.options %}
           <fieldset><legend>Choose one answer</legend>

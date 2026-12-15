@@ -29,6 +29,33 @@
     <input type="hidden" name="level" value="{{ activity.level }}">
     <input type="hidden" name="activity" value="{{ activity.pk }}">
     <input type="hidden" name="board" value="{{ board.pk }}">
+    <fieldset class="wh-mode-picker">
+      <legend>Gameplay Mode</legend>
+      <div class="wh-mode-cards">
+      {% for mode, icon, description in modes %}
+        <label class="wh-mode-card">
+          <input type="radio" name="mode" value="{{ mode }}"{% if mode == selected_mode %} checked{% endif %} required>
+          <strong>{{ icon }} {{ mode.label }}</strong>
+          <span>{{ description }}</span>
+        </label>
+      {% endfor %}
+      </div>
+    </fieldset>
+    {{ form.mode.errors }}
+    <fieldset class="wh-feature-pool" data-wh-pool="event"><legend>Global event pool</legend>
+      {% for feature in features %}{% if not feature.is_supply %}
+        <label><input type="checkbox" name="disabled" value="{{ feature.code }}"{% if feature.code in disabled %} checked{% endif %}>
+          Disable {{ feature.icon }} {{ feature.name }} · {{ feature.description }}
+        </label>
+      {% endif %}{% endfor %}
+    </fieldset>
+    <fieldset class="wh-feature-pool" data-wh-pool="supply"><legend>Crew ability pool</legend>
+      {% for feature in features %}{% if feature.is_supply %}
+        <label><input type="checkbox" name="disabled" value="{{ feature.code }}"{% if feature.code in disabled %} checked{% endif %}>
+          Disable {{ feature.icon }} {{ feature.name }} · {{ feature.description }}
+        </label>
+      {% endif %}{% endfor %}
+    </fieldset>
     <button>Create session</button>
   </form>
 </section>

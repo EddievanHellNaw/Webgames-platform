@@ -12,8 +12,8 @@ from django.urls import reverse
 from games.models import GameTemplate
 from sessions.models import GameSession
 
-from . import services
-from .models import BoardTemplate, HeistCrewMember, VocabularyActivity, VocabularyChallenge, WordHeistRun
+from . import effects, services
+from .models import BoardTemplate, GameplayMode, HeistCrewMember, HeistFeature, VocabularyActivity, VocabularyChallenge, WordHeistRun
 from .rules import GameError
 
 Phase = services.Phase
@@ -306,6 +306,244 @@ class ClassroomTests(TestCase):
         self.commit_move(next_turn, "8,8")
         self.act(next_turn, "answer", answer=" Cow's    MILK ")
         self.assertTrue(next_turn.correct)
+
+    def test_mode_selection_disables_features_and_seeds_idempotently(self):
+        call_command("seed_word_heist", stdout=StringIO())
+        self.assertEqual(HeistFeature.objects.count(), 8)
+        self.assertEqual(self.board.special_spaces.count(), 18)
+        self.assertContains(self.client.get(self.setup_url, self.selection), "Gameplay Mode")
+        self.client.post(self.setup_url, {**self.selection, "mode": GameplayMode.FIXED,
+                                        "disabled": sorted(effects.GLOBAL)})
+        self.assertFalse(GameSession.objects.exists())
+        self.selection.update(mode=GameplayMode.FIXED, disabled=[effects.LOCKDOWN])
+        self.create()
+        self.assertNotIn("1,2", self.run.configuration["spaces"])
+        self.assertEqual(self.run.configuration["mode"], GameplayMode.FIXED)
+
+    def test_fixed_lockdown_counts_failed_and_skipped_turns_per_crew(self):
+        self.selection["mode"] = GameplayMode.FIXED
+        match = self.start(students=4, size=1)
+        other = self.run.matches.last()
+        trigger = match.turns.first()
+        page = self.guests[trigger.member.participant_id].get(self.url("student"))
+        self.assertContains(page, "Security Lockdown")
+        self.commit_move(trigger, "1,3")  # Passes the event at 1,2.
+        self.correct(trigger)
+        self.assertFalse(match.events.filter(code="GLOBAL_EVENT_ACTIVATED").exists())
+        self.intervene(match.turns.first(), "skip")
+        trigger = match.turns.first()
+        self.commit_move(trigger, "1,2")
+        self.act(trigger, "answer", answer="wrong")
+        self.act(trigger, "continue")
+        self.assertFalse(match.events.filter(code="GLOBAL_EVENT_ACTIVATED").exists())
+        self.intervene(match.turns.first(), "skip")
+        trigger = match.turns.first()
+        self.commit_move(trigger, "1,2")
+        self.correct(trigger)
+        match.refresh_from_db()
+        self.assertEqual(effects.active(match)["remaining"], [2, 2])
+        other.refresh_from_db()
+        self.assertFalse(effects.active(other))
+        fox = match.turns.first()
+        self.roll(fox, 5)
+        self.assertEqual((fox.dice, fox.allowance), (5, 2))
+        self.act(fox, "select", destination="8,6")
+        self.assertEqual(fox.phase, Phase.DESTINATION)
+        self.act(fox, "select", destination="8,7")
+        self.correct(fox)  # The blackout space is blocked by lockdown.
+        match.refresh_from_db()
+        self.assertEqual(effects.active(match)["remaining"], [2, 1])
+        self.assertNotIn("8,7", match.special_state["consumed"])
+        for _ in range(3):
+            self.intervene(match.turns.first(), "skip")
+        match.refresh_from_db()
+        self.assertFalse(effects.active(match))
+        self.assertEqual(match.events.filter(code="GLOBAL_EVENT_EXPIRED").count(), 1)
+        restored = match.turns.first()
+        self.roll(restored, 5)
+        self.assertEqual(restored.allowance, 5)
+
+    def test_mystery_draw_is_hidden_until_success_and_shared_with_both_crews(self):
+        self.selection.update(mode=GameplayMode.MYSTERY, disabled=sorted(effects.GLOBAL - {effects.FORTUNE}))
+        match = self.start()
+        turn = match.turns.first()
+        self.commit_move(turn, "1,2")
+        for guest in self.guests.values():
+            self.assertNotContains(guest.get(self.url("student")), "Fortune")
+        self.correct(turn)
+        for guest in self.guests.values():
+            self.assertContains(guest.get(self.url("student")), "Fortune")
+        self.assertEqual(match.events.filter(code="MYSTERY_EVENT_DRAWN").count(), 1)
+        next_turn = match.turns.first()
+        with patch("word_heist.services.randbelow", side_effect=[1, 4]):
+            self.act(next_turn, "roll")
+        self.assertEqual((next_turn.dice_results, next_turn.dice), ([2, 5], 5))
+        self.intervene(next_turn, "cancel_effect")
+        self.intervene(next_turn, "disable_spaces")
+        match.refresh_from_db()
+        self.assertFalse(effects.active(match))
+        self.assertTrue(match.special_state["disabled"])
+
+    def test_inside_information_is_private_and_consumed_on_commit(self):
+        self.selection["mode"] = GameplayMode.SUPPLY
+        match = self.start()
+        initial = match.turns.first()
+        self.commit_move(initial, "1,2")
+        self.correct(initial)
+        self.intervene(match.turns.first(), "skip")
+        turn = match.turns.first()
+        mine = self.guests[turn.member.participant_id]
+        other = next(browser for browser in self.guests.values() if browser is not mine)
+        self.assertContains(mine.get(self.url("student")), 'data-wh-event-card="feature-')
+        self.assertNotContains(other.get(self.url("student")), 'data-wh-event-card="feature-')
+        self.roll(turn)
+        self.act(turn, "select", destination="1,3", category="vertical")
+        self.assertEqual(turn.challenge["category"], "Vocabulary Recognition")
+        self.assertEqual(turn.distance, 1)
+        self.act(turn, "select", destination="1,4", category="horizontal")
+        self.assertEqual(turn.destination, [1, 3])
+        match.refresh_from_db()
+        self.assertEqual(effects.inventory(match, turn.crew.side)[effects.INSIDE], 0)
+
+    def test_skeleton_key_decline_retry_and_replay(self):
+        self.selection["mode"] = GameplayMode.SUPPLY
+        match = self.start()
+        self.intervene(match.turns.first(), "skip")
+        collect = match.turns.first()
+        self.commit_move(collect, "8,7")
+        self.correct(collect)
+        self.intervene(match.turns.first(), "skip")
+        turn = match.turns.first()
+        self.commit_move(turn, "8,6")
+        self.act(turn, "answer", answer="wrong")
+        self.assertEqual(turn.phase, Phase.RETRY)
+        self.act(turn, "continue")
+        match.refresh_from_db()
+        self.assertEqual(effects.inventory(match, turn.crew.side)[effects.KEY], 1)
+        self.intervene(match.turns.first(), "skip")
+        retry = match.turns.first()
+        self.commit_move(retry, "8,6")
+        original = retry.challenge
+        self.act(retry, "answer", answer="wrong")
+        opponent = next(pid for pid in self.guests if pid != retry.member.participant_id)
+        self.act(retry, "retry", participant=opponent)
+        self.assertEqual(retry.phase, Phase.RETRY)
+        self.act(retry, "retry")
+        self.assertNotEqual(retry.challenge["id"], original["id"])
+        self.assertEqual(retry.challenge["category"], original["category"])
+        self.assertEqual(retry.destination, [8, 6])
+        self.act(retry, "answer", answer="stale submission")
+        self.assertEqual(retry.phase, Phase.ANSWER)
+        self.act(retry, "answer", answer=retry.challenge["answers"][0], attempt=2)
+        self.assertEqual(retry.final, [8, 6])
+        self.assertEqual([attempt["correct"] for attempt in retry.attempts], [False, True])
+        match.refresh_from_db()
+        self.assertEqual(effects.inventory(match, retry.crew.side)[effects.KEY], 0)
+
+    def position_turn(self, turn, point):
+        turn.start = point
+        turn.save(update_fields=["start"])
+        turn.crew.position = point
+        turn.crew.save(update_fields=["position"])
+
+    def test_blackout_and_cipher_apply_to_actual_moves_and_activity_categories(self):
+        self.selection.update(mode=GameplayMode.FIXED)
+        match = self.start()
+        first = match.turns.first()
+        self.position_turn(first, [3, 0])
+        self.commit_move(first, "3,3")
+        self.correct(first)
+        fox = match.turns.first()
+        self.roll(fox, 2)
+        self.act(fox, "select", destination="8,8")
+        self.assertEqual(fox.challenge["category"], "Vocabulary Recognition")
+        self.correct(fox)
+        for _ in range(3):
+            self.intervene(match.turns.first(), "skip")
+        fox = match.turns.first()
+        self.commit_move(fox, "8,7")
+        self.correct(fox)
+        next_turn = match.turns.first()
+        self.roll(next_turn, 4)
+        self.assertEqual(next_turn.allowance, 6)
+        self.act(next_turn, "select", destination="3,9")
+        self.assertEqual(next_turn.distance, 6)
+
+    def test_transfer_relocates_only_an_unclaimed_crown_to_an_empty_square(self):
+        self.selection["mode"] = GameplayMode.FIXED
+        match = self.start()
+        turn = match.turns.first()
+        claimed = match.treasures.first()
+        claimed.owner = turn.crew
+        claimed.save(update_fields=["owner"])
+        previous = (claimed.row, claimed.column)
+        self.position_turn(turn, [5, 0])
+        self.commit_move(turn, "5,1")
+        self.correct(turn)
+        moved = match.treasures.exclude(origin=None).get()
+        self.assertIsNone(moved.owner)
+        self.assertNotIn(f"{moved.row},{moved.column}", self.run.configuration["spaces"])
+        self.assertNotIn([moved.row, moved.column], [*self.run.configuration["starts"], [5, 1], [8, 9]])
+        self.assertNotEqual([moved.row, moved.column], moved.origin)
+        claimed.refresh_from_db()
+        self.assertEqual((claimed.row, claimed.column), previous)
+        self.assertEqual(match.treasures.count(), 5)
+        self.assertEqual(match.events.filter(code="TREASURE_RELOCATED").count(), 1)
+
+    def test_escape_swaps_crews_without_activating_a_landing_zone(self):
+        self.selection["mode"] = GameplayMode.FIXED
+        match = self.start()
+        turn = match.turns.first()
+        rival = match.crews.last()
+        rival.position = [8, 7]
+        rival.save(update_fields=["position"])
+        self.position_turn(turn, [4, 6])
+        self.commit_move(turn, "4,8")
+        self.correct(turn)
+        match.refresh_from_db()
+        turn.crew.refresh_from_db()
+        rival.refresh_from_db()
+        self.assertEqual((turn.crew.position, rival.position), ([8, 7], [4, 8]))
+        self.assertEqual(set(match.special_state["consumed"]), {"4,8"})
+        self.assertFalse(effects.active(match))
+        self.assertFalse(match.treasures.filter(owner__isnull=False).exists())
+
+    def test_unavailable_escape_leaves_the_space_unconsumed(self):
+        self.selection["mode"] = GameplayMode.FIXED
+        match = self.start()
+        turn = match.turns.first()
+        rival = match.crews.last()
+        rival.position = [4, 8]
+        rival.save(update_fields=["position"])
+        self.position_turn(turn, [4, 6])
+        self.commit_move(turn, "4,8")
+        self.correct(turn)
+        match.refresh_from_db()
+        self.assertFalse(match.special_state.get("consumed"))
+        self.assertTrue(match.events.filter(code="GLOBAL_EVENT_UNAVAILABLE").exists())
+        next_turn = match.turns.first()
+        self.assertEqual(next_turn.start, [4, 8])
+
+    def test_failed_skeleton_key_retry_ends_turn_even_with_another_key(self):
+        self.selection["mode"] = GameplayMode.SUPPLY
+        match = self.start()
+        self.intervene(match.turns.first(), "skip")
+        for target in ("8,7", "6,7", "6,6"):
+            turn = match.turns.first()
+            self.commit_move(turn, target)
+            self.correct(turn)
+            self.intervene(match.turns.first(), "skip")
+        turn = match.turns.first()
+        self.commit_move(turn, "6,5")
+        self.act(turn, "answer", answer="wrong")
+        self.act(turn, "retry")
+        self.act(turn, "answer", answer="wrong again", attempt=2)
+        self.assertEqual(turn.phase, Phase.COMPLETED)
+        self.assertEqual(turn.final, [6, 6])
+        self.assertEqual([attempt["correct"] for attempt in turn.attempts], [False, False])
+        self.act(turn, "retry")
+        match.refresh_from_db()
+        self.assertEqual(effects.inventory(match, turn.crew.side)[effects.KEY], 1)
 
 
 class SimultaneousActionTests(TransactionTestCase):

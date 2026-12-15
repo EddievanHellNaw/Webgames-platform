@@ -1,0 +1,17 @@
+{% if supply %}
+<section class="wh-effect" aria-label="Crew abilities">
+  <h3>Crew abilities</h3>
+  <ul class="wh-history">
+  {% for ability in supply %}
+    <li><strong>{{ ability.icon }} {{ ability.name }} ×{{ ability.uses }}</strong> · {{ ability.description }}
+      {% if not playing %}<br>Match ended.
+      {% elif not mine %}<br>Wait for your crew’s active player.
+      {% elif ability.code == "INSIDE_INFORMATION" %}
+        <br>{% if turn.phase == "destination" %}<a href="#wh-category">Choose a category</a>{% else %}Available before confirming a destination.{% endif %}
+      {% elif turn.phase == "retry" %}<br><a href="#wh-use-key">Use Skeleton Key</a>
+      {% else %}<br>Available after a first incorrect answer if a different challenge exists.{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}

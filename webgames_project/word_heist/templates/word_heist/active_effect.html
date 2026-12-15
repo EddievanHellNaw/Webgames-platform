@@ -1,0 +1,7 @@
+{% if active_effect %}
+<section class="wh-effect" aria-label="Active global event">
+  <strong>{{ active_effect.feature.icon }} {{ active_effect.feature.name }}</strong>
+  <p>{{ active_effect.feature.description }}</p>
+  <p>Crimson Ravens: {{ active_effect.remaining.0 }} turn{{ active_effect.remaining.0|pluralize }} left · Emerald Foxes: {{ active_effect.remaining.1 }} turn{{ active_effect.remaining.1|pluralize }} left</p>
+</section>
+{% endif %}

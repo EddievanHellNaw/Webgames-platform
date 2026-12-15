@@ -11,6 +11,7 @@
   let modalRoot;
   let firstUpdate = true;
   let boardPhase;
+  const queuedRewards = new Set();
 
   function focusBoard(root) {
     root.querySelector("#wh-board-tab")?.click();
@@ -42,6 +43,7 @@
       } : null;
 
       const placeholder = options.question && document.createComment("Word Heist challenge");
+      if (options.card) content.append(options.card.content.cloneNode(true));
       if (placeholder) {
         options.question.before(placeholder);
         content.append(options.question);
@@ -60,28 +62,37 @@
     });
   }
 
-  function diceResult(root, value) {
-    const interval = 50;
-    const ticks = 16;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function diceResult(root, value, results) {
+    const interval = reducedMotion.matches ? 240 : 50;
+    const ticks = reducedMotion.matches ? 3 : 16;
     const done = popup(root, "Rolling…", "", {duration: ticks * interval + 1450});
-    const die = document.createElement("span");
-    die.className = "wh-popup-die is-rolling";
-    die.setAttribute("aria-hidden", "true");
-    let face = Math.floor(Math.random() * 6) + 1;
+    const set = document.createElement("div");
+    set.className = "wh-popup-dice";
+    set.setAttribute("aria-hidden", "true");
+    const dice = results.map(() => {
+      const die = document.createElement("span");
+      die.className = "wh-popup-die is-rolling";
+      die.textContent = Math.floor(Math.random() * 6) + 1;
+      set.append(die);
+      return die;
+    });
+    content.append(set);
     let tick = 0;
-    die.textContent = face;
-    content.append(die);
     const shuffle = setInterval(() => {
       tick += 1;
       if (tick >= ticks) {
         clearInterval(shuffle);
-        die.classList.remove("is-rolling");
-        die.textContent = value;
-        title.textContent = `Rolled a ${value}`;
+        dice.forEach((die, index) => {
+          die.classList.remove("is-rolling");
+          die.textContent = results[index];
+        });
+        title.textContent = dice.length > 1 ? `Kept ${value}` : `Rolled a ${value}`;
+        if (dice.length > 1) message.textContent = `Rolled ${results.join(" and ")}.`;
         return;
       }
-      face = (face + Math.floor(Math.random() * 5)) % 6 + 1;
-      die.textContent = face;
+      for (const die of dice) die.textContent = (Number(die.textContent) + Math.floor(Math.random() * 5)) % 6 + 1;
     }, interval);
     done.then(() => clearInterval(shuffle));
     return done;
@@ -100,13 +111,19 @@
     token.style.transform = `translate(${positions[0].x}px, ${positions[0].y}px)`;
     return () => {
       token.style.removeProperty("transform");
+      if (reducedMotion.matches) return;
       return window.animateBoardSteps(token, positions)?.finished.catch(() => {});
     };
   }
 
-  function reward(event) {
+  function reward(root, event) {
+    const key = event.dataset.whCelebration;
+    queuedRewards.delete(key);
+    if (!unseen(key)) return;
+    const card = root.querySelector(`[data-wh-event-card="${key}"]`);
+    if (card) return popup(document.querySelector("#wh-live") || root, card.dataset.whTitle, "", {card, tone: "gold"});
     celebration.dataset.whTone = event.dataset.whTone;
-    celebration.textContent = `${event.textContent} · ${event.dataset.whMatch}`;
+    celebration.textContent = [event.textContent, event.dataset.whMatch, event.dataset.whNotice].filter(Boolean).join(" · ");
     return new Promise(resolve => setTimeout(() => {
       celebration.textContent = "";
       resolve();
@@ -133,7 +150,7 @@
         if (root.isConnected) await move?.();
       }
       if (student) root.inert = true;
-      for (const event of rewards) await reward(event);
+      for (const event of rewards) await reward(root, event);
     } finally {
       if (student) root.inert = false;
       delete root.dataset.whResolving;
@@ -158,7 +175,7 @@
       root.dispatchEvent(new CustomEvent("wh:refresh"));
       return;
     }
-    const {whTurn: turn, whPhase: phase, whPlayer: player, whDie: die} = marker.dataset;
+    const {whTurn: turn, whPhase: phase, whPlayer: player, whDie: die, whDice, whAttempt} = marker.dataset;
     if (unseen("turn-" + turn)) {
       await popup(root, `${player}’s turn`, "", {duration: 1100});
     }
@@ -168,10 +185,10 @@
       await popup(root, "Roll the dice", "Your roll determines how far you can move.", {roll});
     }
     if (!root.isConnected) return;
-    if (die && unseen("die-" + turn)) await diceResult(root, die);
+    if (die && unseen("die-" + turn)) await diceResult(root, die, whDice ? whDice.split(",") : [die]);
     if (!root.isConnected) return;
     const question = root.querySelector("[data-wh-question]");
-    if (phase === "answer" && question && unseen("question-" + turn)) {
+    if (phase === "answer" && question && unseen("question-" + turn + "-" + whAttempt)) {
       await popup(root, "Your challenge", "", {question});
       if (root.isConnected) root.querySelector("#wh-challenge-tab")?.click();
     }
@@ -181,8 +198,16 @@
     const root = event.target;
     if (modalRoot && !modalRoot.isConnected && dialog.open) dialog.close();
     const rewards = [...root.querySelectorAll("[data-wh-celebration]")].filter(node => {
+      const key = node.dataset.whCelebration;
+      if (queuedRewards.has(key) || sessionStorage.getItem("wh-pace:" + key)) return false;
       const age = Date.now() / 1000 - Number(node.dataset.whTime);
-      return unseen(node.dataset.whCelebration) && (!firstUpdate || age < 35);
+      const card = root.querySelector(`[data-wh-event-card="${key}"]`);
+      if (firstUpdate && !card && age >= 35) {
+        unseen(key);
+        return false;
+      }
+      queuedRewards.add(key);
+      return true;
     });
     firstUpdate = false;
     queue = queue.then(() => play(root, rewards)).catch(error => console.error(error));
