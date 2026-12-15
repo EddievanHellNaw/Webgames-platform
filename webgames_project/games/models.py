@@ -7,6 +7,7 @@ class GameTemplate(models.Model):
         CHOOSE_ADVENTURE = "CHOOSE_ADVENTURE", "Choose Your Own Adventure"
         TREASURE_HUNT = "TREASURE_HUNT", "Treasure Hunt"
         ROLE_PLAY = "ROLE_PLAY", "Role Play"
+        RISE_AND_ROLL = "RISE_AND_ROLL", "Rise & Roll"
 
     code = models.CharField(
         max_length=50,

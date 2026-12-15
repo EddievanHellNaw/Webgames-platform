@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "choose_adventure.apps.ChooseAdventureConfig",
     "treasure_hunt.apps.TreasureHuntConfig",
     "creator.apps.CreatorConfig",
+    "rise_and_roll",
 ]
 
 MIDDLEWARE = [
