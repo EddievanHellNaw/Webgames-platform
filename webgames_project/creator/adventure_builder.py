@@ -23,6 +23,7 @@ from .adventure_forms import (
     AdventureCharacterForm, AutomaticRouteForm, AutomaticRouteWeightForm,
     StoryChoiceForm, StoryChoiceWeightForm, StoryStationForm, StoryWeightForm,
 )
+from .adventure_graph import BUILTIN_SCORES, story_graph
 
 
 def owned_story(request, pk):
@@ -162,6 +163,8 @@ def story_readiness(story):
 
 def builder_context(story):
     return {
+        "story_graph": story_graph(story),
+        "graph_builtin_scores": BUILTIN_SCORES,
         "adventure_weights": story.weights.all(),
         "adventure_characters": story.characters.all(),
         "adventure_stations": story.stations.all(),

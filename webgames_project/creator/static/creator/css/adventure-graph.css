@@ -1,0 +1,111 @@
+.creator-dashboard:has(.adventure-graph) {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.adventure-graph {
+  --graph-choice: #82b4ff;
+  --graph-automatic: #f3c45b;
+  --graph-line-muted: #647893;
+  min-inline-size: 0;
+}
+.adventure-graph > summary {
+  width: fit-content;
+  font-size: 1.3rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.adventure-graph :is(summary, button, select, a, [tabindex="0"]):focus-visible {
+  outline: 3px solid var(--graph-choice);
+  outline-offset: 3px;
+}
+.adventure-graph-intro { max-width: 68ch; }
+.adventure-graph-controls,
+.adventure-graph-legend,
+.adventure-graph-station-head,
+.adventure-graph-edge-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem 1rem;
+}
+.adventure-graph-controls { margin-block: 1rem; }
+.adventure-graph-controls select {
+  max-inline-size: 100%;
+  padding: 0.4rem 0.65rem;
+  font: inherit;
+}
+.adventure-graph-legend { margin: 0; margin-inline-end: auto; }
+.adventure-graph-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 1.4em;
+  margin-inline-end: 0.45em;
+  border-block-start: 2px solid var(--graph-choice);
+  vertical-align: middle;
+}
+.adventure-graph-legend [data-kind="automatic"]::before {
+  border-block-start: 2px dashed var(--graph-automatic);
+}
+.adventure-graph-viewport {
+  overflow: auto;
+  max-block-size: min(62vh, 36rem);
+  max-inline-size: 100%;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 0.75rem;
+  background: radial-gradient(circle, #314562 1px, transparent 1px) #101b2b;
+  background-size: 1rem 1rem;
+}
+.adventure-graph-map {
+  position: relative;
+  display: grid;
+  gap: 2.75rem 4rem;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  padding: 2rem;
+}
+.adventure-graph-map canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+.adventure-graph-node {
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  gap: 0.25rem;
+  border: 1px solid #627da2;
+  border-radius: 0.6rem;
+  padding: 0.7rem;
+  background: #17263a;
+  color: #f2f6fc;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.adventure-graph-node small { color: #b5c7df; }
+.adventure-graph-node[data-start] { border-inline-start: 4px solid var(--graph-choice); }
+.adventure-graph-node[data-mode="TERMINAL"] { border-inline-start: 4px solid #82d9b7; }
+.adventure-graph-node[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--graph-choice); }
+.adventure-graph-node[data-weight-match] { border-color: var(--graph-automatic); }
+.adventure-graph-inspector { margin-block-start: 1rem; }
+.adventure-graph-station-head h3 { margin: 0.5rem 0; }
+.adventure-graph-edges {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0;
+  list-style: none;
+}
+.adventure-graph-edges li {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--app-border-strong);
+  border-inline-start: 3px solid var(--graph-choice);
+  border-radius: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.adventure-graph-edges li[data-kind="automatic"] { border-inline-start-color: var(--graph-automatic); }
+.adventure-graph-edges li[data-weight-match] { outline: 2px solid var(--graph-automatic); }
+.adventure-graph-edges p { margin: 0.25rem 0 0; }
+.adventure-graph [hidden] { display: none !important; }

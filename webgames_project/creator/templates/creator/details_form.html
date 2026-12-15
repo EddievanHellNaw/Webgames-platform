@@ -3,6 +3,10 @@
 
 {% block game_theme_css %}
 <link rel="stylesheet" href="{% static 'creator/css/creator.css' %}">
+{% if kind == 'adventure' and activity %}
+<link rel="stylesheet" href="{% static 'creator/css/adventure-graph.css' %}">
+<script defer src="{% static 'creator/js/adventure-graph.js' %}"></script>
+{% endif %}
 {% endblock %}
 {% block title %}{% if activity %}Edit{% else %}Create{% endif %} {{ label }} · Creator Studio{% endblock %}
 
@@ -112,6 +116,7 @@
   </section>
   {% endif %}
   {% if kind == 'adventure' and activity %}
+  {% include "creator/adventure_graph.html" %}
   <section class="app-panel creator-editor-panel" aria-labelledby="weights-heading">
     <div class="creator-section-heading"><div><span class="app-kicker">Outcome scores</span><h2 id="weights-heading">Custom weights</h2></div>
       {% if not activity.is_active and not has_live_run %}<a class="app-btn app-btn-primary" href="{% url 'creator:adventure_weight_create' activity.pk %}">Add weight</a>{% endif %}

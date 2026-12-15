@@ -1,0 +1,80 @@
+<details class="app-panel creator-editor-panel adventure-graph" data-adventure-graph>
+  <summary>Story graph</summary>
+  {% if story_graph %}
+    <p class="adventure-graph-intro">Select a station to inspect its connections. Choices change team scores; automatic routes use the first matching rule in priority order. This map shows saved, active paths.</p>
+    <div class="adventure-graph-controls" data-graph-controls hidden>
+      <p class="adventure-graph-legend">
+        <span data-kind="choice">Player choice</span>
+        <span data-kind="automatic">Automatic route</span>
+      </p>
+        <label for="graph-weight">Trace a score</label>
+        <select id="graph-weight" data-graph-weight>
+          <option value="">All connections</option>
+          <optgroup label="Built-in scores">
+            {% for key, label in graph_builtin_scores.items %}
+              <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </optgroup>
+          {% if adventure_weights %}
+            <optgroup label="Custom weights">
+              {% for weight in adventure_weights %}
+                <option value="weight-{{ weight.pk }}">{{ weight.name }}</option>
+              {% endfor %}
+            </optgroup>
+          {% endif %}
+        </select>
+    </div>
+    <div class="adventure-graph-viewport" data-graph-viewport hidden tabindex="0" role="region" aria-label="Scrollable station graph">
+      <div class="adventure-graph-map" data-graph-map>
+        <canvas data-graph-lines aria-hidden="true"></canvas>
+        {% for node in story_graph %}
+          <button type="button" class="adventure-graph-node" data-node="{{ node.station.pk }}"
+                  data-mode="{{ node.station.advance_mode }}" {% if node.station.is_start %}data-start{% endif %}
+                  aria-pressed="false" aria-controls="graph-station-{{ node.station.pk }}">
+            <small>{% if node.station.is_start %}Start · {% endif %}{{ node.station.get_advance_mode_display }}</small>
+            <strong>{{ node.station.title }}</strong>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="adventure-graph-inspector" data-graph-inspector>
+      {% for node in story_graph %}
+        <section id="graph-station-{{ node.station.pk }}" data-station="{{ node.station.pk }}" aria-labelledby="graph-title-{{ node.station.pk }}">
+          <div class="adventure-graph-station-head">
+            <h3 id="graph-title-{{ node.station.pk }}" tabindex="-1">{{ node.station.title }}</h3>
+            {% if not activity.is_active and not has_live_run %}
+              <a href="{% url 'creator:station_edit' activity.pk node.station.pk %}">Edit station</a>
+            {% endif %}
+          </div>
+          {% if node.edges %}
+            <ul class="adventure-graph-edges">
+              {% for edge in node.edges %}
+                <li data-edge="{{ edge.target.pk }}" data-kind="{{ edge.kind }}" data-weights="{{ edge.weights|join:' ' }}">
+                  <div class="adventure-graph-edge-heading">
+                    <strong>{{ edge.label }}</strong>
+                    <span>→ <a href="#graph-station-{{ edge.target.pk }}" data-target="{{ edge.target.pk }}">{{ edge.target.title }}</a></span>
+                    {% if edge.kind == 'automatic' %}<small>Priority {{ edge.priority }}</small>{% endif %}
+                  </div>
+                  {% if edge.conditions %}
+                    <p><b>{% if edge.kind == 'automatic' %}Matches when{% else %}Available when{% endif %}:</b> {{ edge.conditions|join:" · " }}</p>
+                  {% elif edge.kind == 'automatic' %}
+                    <p>Unconditional</p>
+                  {% endif %}
+                  {% if edge.changes %}
+                    <p><b>Changes:</b> {{ edge.changes|join:" · " }}</p>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% elif node.station.advance_mode == 'TERMINAL' %}
+            <p>This station ends the story.</p>
+          {% else %}
+            <p>No active connections from this station.</p>
+          {% endif %}
+        </section>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>Add a station to see the story graph.</p>
+  {% endif %}
+</details>

@@ -620,7 +620,13 @@ class CreatorStudioTests(TestCase):
         self.client.post(route_url, {
             "target_station": cautious.pk, "label": "Fallback", "priority": 0,
         })
-        self.assertContains(self.client.get(builder_url), "Ready to publish")
+        builder = self.client.get(builder_url)
+        self.assertContains(builder, "Ready to publish")
+        self.assertContains(builder, "Story graph")
+        self.assertContains(builder, "Trust +3")
+        self.assertContains(builder, "Trust ≥ 2")
+        self.assertContains(builder, "Priority 10")
+        self.assertContains(builder, "Unconditional")
         self.client.post(publish_url, {"action": "publish"})
         story.refresh_from_db()
         self.assertTrue(story.is_active)
