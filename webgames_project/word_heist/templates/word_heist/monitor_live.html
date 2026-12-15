@@ -1,0 +1,50 @@
+<div id="wh-live" class="wh-cards" data-wh-key="{{ session.status }}:{% for summary in summaries %}{{ summary.match.revision }}:{% endfor %}"
+ {% if session.status == "ACTIVE" %}hx-get="{{ monitor_url }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% for summary in summaries %}
+  <section class="wh-panel">
+    <h2>{% if detail %}Board state{% else %}<a href="{% url 'word_heist:match_detail' session.join_code summary.match.pk %}">Match {{ summary.match.number }}</a>{% endif %}</h2>
+    {% if summary.match.winner %}<p><strong>{{ summary.match.winner }} win.</strong></p>
+    {% elif not summary.playing %}<p>Match ended.</p>
+    {% else %}<p>Turn {{ summary.turn.number }} · {{ summary.turn.member.participant }} · {{ summary.turn.get_phase_display }}{% if summary.turn.dice %} · Die {{ summary.turn.dice }}{% endif %}</p>{% endif %}
+    {% for crew in summary.crews %}
+      <p class="wh-side-{{ crew.side }}"><strong>{{ crew }}</strong> · {{ crew.location }} · {{ crew.score }} treasure{{ crew.score|pluralize }}<br>
+        {% for member in crew.members.all %}{{ member.participant }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      </p>
+    {% endfor %}
+    {% if summary.playing and summary.challenge %}
+      <p>{{ summary.challenge.category }} · {{ summary.turn.direction }} to {{ summary.destination }}: {{ summary.challenge.prompt }}</p>
+    {% endif %}
+    {% include "word_heist/feedback.html" with feedback=summary.feedback %}
+    {% if summary.playing %}
+      <form method="post" class="wh-controls">{% csrf_token %}
+        <input type="hidden" name="match" value="{{ summary.match.pk }}">
+        <input type="hidden" name="turn" value="{{ summary.turn.pk }}">
+        {% if summary.turn.disputed %}
+          <p>Review “{{ summary.turn.answer }}”. {{ summary.turn.challenge.teacher_notes }}</p>
+          <button name="action" value="approve">Accept answer</button>
+          <button name="action" value="reject">Reject answer</button>
+        {% else %}
+          <button name="action" value="skip">Skip turn</button>
+        {% endif %}
+        <button name="action" value="end_match">End match</button>
+      </form>
+    {% endif %}
+    {% if detail %}
+      {% include "word_heist/board.html" with rows=summary.rows width=summary.width remaining=summary.remaining background=summary.background theme=summary.theme %}
+      <h3>Turn history</h3>
+      <ol reversed class="wh-history">
+      {% for entry in summary.history %}
+      <li>
+        <strong>Turn {{ entry.number }} · {{ entry.member.participant }} · {{ entry.crew }}</strong>
+        <div>{{ entry.get_phase_display }} · {{ entry.from_square }}{% if entry.to_square %} → {{ entry.to_square }} ({{ entry.direction }}, {{ entry.distance }}){% endif %}{% if entry.final_square %} · Finished at {{ entry.final_square }}{% endif %}</div>
+        {% if entry.challenge %}<div>{{ entry.challenge.category }}: {{ entry.challenge.prompt }}</div>{% endif %}
+        {% if entry.answered_at %}<div>Submitted: {{ entry.answer }} · {{ entry.correct|yesno:"Correct,Incorrect" }} · Accepted: {{ entry.challenge.answers|join:", " }}{% if entry.captured %} · Treasure captured{% endif %}</div>{% endif %}
+      </li>
+      {% empty %}<li>No turns yet.</li>{% endfor %}
+      </ol>
+      <h3>Recent events</h3>
+      <ul class="wh-history">{% for event in summary.events %}<li>{{ event.created_at|date:"H:i:s" }} · {{ event.action }}{% if event.turn %} · Turn {{ event.turn.number }}{% endif %}</li>{% empty %}<li>No interventions yet.</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+  {% empty %}<p>No matches played.</p>{% endfor %}
+</div>

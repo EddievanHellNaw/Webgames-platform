@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "treasure_hunt.apps.TreasureHuntConfig",
     "creator.apps.CreatorConfig",
     "rise_and_roll",
+    "word_heist",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,16 @@
+{% if form.errors %}
+  <div class="creator-form-errors" role="alert">
+    <strong>Changes weren't saved. Check the following:</strong>
+    <ul>
+      {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+      {% for field in form %}
+        {% if field.errors %}
+          <li>
+            {% if field.id_for_label %}<a href="#{{ field.id_for_label }}">{{ field.label }}</a>{% else %}{{ field.label }}{% endif %}:
+            {{ field.errors|join:" " }}
+          </li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}

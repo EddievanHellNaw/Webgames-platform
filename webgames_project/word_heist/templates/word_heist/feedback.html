@@ -1,0 +1,7 @@
+{% if feedback %}
+  <p class="wh-feedback" role="status"><strong>Turn {{ feedback.number }} · {{ feedback.student }}:</strong>
+    {% if feedback.correct %}Correct. Moved to {{ feedback.destination }}{% if feedback.captured %} and captured a treasure{% endif %}.
+    {% else %}Not accepted. The crew stays put. Accepted: {{ feedback.accepted }}.{% endif %}
+    {{ feedback.explanation }}
+  </p>
+{% endif %}

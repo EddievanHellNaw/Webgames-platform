@@ -95,6 +95,25 @@ def move(run, participant_id, team_id):
     )
 
 
+def shuffled_spaces(config):
+    size = config["size"]
+    fixed, effects = {}, []
+    for key, space in config["spaces"].items():
+        if space["position"] in (0, size):
+            fixed[key] = space
+        elif space["kind"] != Space.Kind.NORMAL:
+            effects.append(space)
+    for position, space in zip(random.sample(range(1, size), len(effects)), effects, strict=True):
+        kind = space["kind"]
+        effect = space["effect"]
+        if kind == Space.Kind.SHORTCUT:
+            effect = random.randint(position + 1, size)
+        elif kind == Space.Kind.TRAP:
+            effect = random.randint(0, position - 1)
+        fixed[str(position)] = {"position": position, "kind": kind, "effect": effect}
+    return fixed
+
+
 def start(run):
     session = run.session
     teams = list(run.teams.prefetch_related("players"))
@@ -102,7 +121,15 @@ def start(run):
         raise GameError("Every team needs at least two students.")
     if sum(len(team.players.all()) for team in teams) != session.participants.count():
         raise GameError("Assign every student to a team before starting.")
+    used_layouts = [run.configuration["spaces"]]
     for team in teams:
+        # Small/custom boards may run out of distinct arrangements.
+        for _ in range(20):
+            team.spaces = shuffled_spaces(run.configuration)
+            if team.spaces not in used_layouts:
+                break
+        used_layouts.append(team.spaces)
+        team.save(update_fields=["spaces"])
         new_turn(team, team.players.all()[0], 1)
     session.status = GameSession.Status.ACTIVE
     session.started_at = timezone.now()
@@ -221,7 +248,7 @@ def play(team_id, turn_id, command, *, participant_id=None, teacher_id=None, tex
     turn = team.turns.select_related("player__participant").first()
     if turn is None or turn.pk != turn_id or turn.phase == Turn.Phase.COMPLETED:
         raise GameError("That turn has already changed.")
-    config = team.run.configuration
+    config = team.configuration
     if teacher_id is not None and teacher_id == session.teacher_id:
         intervene(turn, command, config)
         return

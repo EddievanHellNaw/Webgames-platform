@@ -1,0 +1,6 @@
+{% extends "word_heist/layout.html" %}
+{% block heist_content %}
+<h1>{{ activity }}</h1>
+<p>{{ board }} · Match {{ match.number }} · You play for <strong>{{ member.crew }}</strong></p>
+{% include "word_heist/live.html" %}
+{% endblock %}

@@ -1,27 +1,31 @@
-<div class="rr-board" aria-hidden="true">
+<div class="rr-board-scroll" aria-hidden="true">
+<div class="rr-board">
   {% for space in spaces %}
-    <div class="rr-space{% if space.label != 'Trail' %} rr-special{% endif %}" style="grid-area:{{ space.row }} / {{ space.column }}">
+    <div class="rr-space{% if space.label %} rr-special{% endif %}{% if space.label == 'Special' %} rr-mystery-space{% endif %}{% if turn.dice and open and turn.destination == space.position %} rr-landing{% endif %}" data-space="{{ space.position }}" data-path="{{ space.direction }}"{% if space.label %} data-label="{{ space.label }}"{% endif %} style="grid-area:{{ space.row }} / {{ space.column }}">
       <strong>{{ space.position }}</strong>
-      {% if space.label != 'Trail' %}<small>{{ space.label }}</small>{% endif %}
+      {% if space.label %}<small>{{ space.label }}</small>{% endif %}
       <div class="rr-tokens">
       {% for player in players %}
         {% if player.cell.position == space.position %}
-        <span class="rr-token{% if player.provisional %} rr-provisional{% endif %}" data-token="{{ player.pk }}" data-marker="{{ player.marker }}">{{ player.token }}</span>
+        <span class="rr-token{% if player.provisional and player.pending_position == space.position %} rr-provisional{% endif %}" data-token="{{ player.pk }}" data-marker="{{ player.marker }}">{{ player.token }}</span>
         {% endif %}
       {% endfor %}
       </div>
     </div>
   {% endfor %}
 </div>
+</div>
+{% if not show_leaderboard %}
 <h3>Player positions</h3>
 <ul class="rr-inline-list rr-positions">
   {% for player in players %}
-  <li><strong>{{ player.token }}. {{ player }}</strong> — space {{ player.position }}{% if player.provisional %}, pending {{ player.cell.position }}{% endif %}{% if player.skip_next %}; skips next turn{% endif %}</li>
+  <li><strong>{{ player.token }}. {{ player }}</strong> — space {{ player.position }}{% if player.provisional %}, pending {{ player.pending_position }}{% endif %}{% if player.skip_next %}; skips next turn{% endif %}</li>
   {% endfor %}
 </ul>
+{% endif %}
 <details>
   <summary>Special spaces</summary>
   <ul class="rr-inline-list">
-    {% for space in spaces %}{% if space.label != 'Trail' %}<li>{{ space.position }}: {{ space.label }}{% if space.effect_description %} ({{ space.effect_description }}){% endif %}</li>{% endif %}{% endfor %}
+    {% for space in spaces %}{% if space.label == 'Special' %}<li>Space {{ space.position }}</li>{% endif %}{% endfor %}
   </ul>
 </details>

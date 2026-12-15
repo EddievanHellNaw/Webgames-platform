@@ -217,13 +217,23 @@ class CreatorStudioTests(TestCase):
         situation.refresh_from_db()
         self.assertTrue(situation.is_active)
         self.assertEqual(self.client.get(create_url).status_code, 403)
-        self.assertEqual(
-            self.client.get(reverse("creator:role_card_edit", args=[situation.pk, card.pk])).status_code,
-            403,
+        edit_url = reverse("creator:role_card_edit", args=[situation.pk, card.pk])
+        self.assertContains(self.client.get(builder_url), edit_url)
+        edit_data = {
+            "name": "Customer", "objective": "Request an exchange",
+            "copies_available": 2, "sort_order": 0, "is_active": "on",
+        }
+        self.assertRedirects(self.client.post(edit_url, edit_data), builder_url)
+        card.refresh_from_db()
+        self.assertEqual(card.objective, "Request an exchange")
+        self.assertContains(
+            self.client.post(edit_url, {**edit_data, "copies_available": 1}),
+            "Add at least two active role slots",
         )
+        card.refresh_from_db()
+        self.assertEqual(card.copies_available, 2)
 
         self.client.post(publish_url, {"action": "unpublish"})
-        edit_url = reverse("creator:role_card_edit", args=[situation.pk, card.pk])
         self.client.post(edit_url, {
             "name": "Customer", "objective": "Request a refund",
             "copies_available": 1, "sort_order": 0, "is_active": "on",
@@ -287,6 +297,9 @@ class CreatorStudioTests(TestCase):
         session = GameSession.objects.create(teacher=self.teacher, game_template=game, title="Live visit")
         RolePlayRun.objects.create(game_session=session, situation=situation)
         self.client.force_login(self.teacher)
+        edit_url = reverse("creator:role_card_edit", args=[situation.pk, card.pk])
+        self.assertEqual(self.client.get(edit_url).status_code, 200)
+        Participant.objects.create(session=session, display_name="Waiting shopper")
         self.assertEqual(
             self.client.post(reverse("creator:edit", args=["role-play", situation.pk]), {"title": "Changed"}).status_code,
             403,
@@ -347,6 +360,16 @@ class CreatorStudioTests(TestCase):
         self.assertContains(self.client.get(setup_url), "City careers")
         self.assertEqual(self.client.get(exhibit_url).status_code, 403)
         self.assertEqual(self.client.get(question_url).status_code, 403)
+        edit_url = reverse("creator:exhibit_edit", args=[exhibition.pk, exhibit.pk])
+        self.assertContains(self.client.get(builder_url), edit_url)
+        edit_data = {
+            "title": "Museum docent", "introduction": "Welcome visitors", "position": 1, "icon": exhibit.icon,
+        }
+        self.assertRedirects(self.client.post(edit_url, {**edit_data, "is_active": "on"}), builder_url)
+        self.assertContains(self.client.post(edit_url, edit_data), "Add at least one active exhibit")
+        exhibit.refresh_from_db()
+        self.assertEqual(exhibit.title, "Museum docent")
+        self.assertTrue(exhibit.is_active)
 
         response = self.client.post(setup_url, {"exhibition_id": exhibition.pk})
         self.assertEqual(response.status_code, 302)
@@ -417,6 +440,9 @@ class CreatorStudioTests(TestCase):
         session = GameSession.objects.create(teacher=self.teacher, game_template=game, title="Live hunt")
         TreasureHuntRun.objects.create(game_session=session, exhibition=exhibition)
         self.client.force_login(self.teacher)
+        edit_url = reverse("creator:exhibit_edit", args=[exhibition.pk, exhibit.pk])
+        self.assertEqual(self.client.get(edit_url).status_code, 200)
+        Participant.objects.create(session=session, display_name="Waiting visitor")
         self.assertEqual(
             self.client.post(reverse("creator:edit", args=["treasure-hunt", exhibition.pk]), {"title": "Changed"}).status_code,
             403,
@@ -519,7 +545,7 @@ class CreatorStudioTests(TestCase):
         self.assertEqual(section.heading, "New evidence")
         exhibition.is_active = True
         exhibition.save(update_fields=["is_active"])
-        self.assertEqual(self.client.get(edit_url).status_code, 403)
+        self.assertEqual(self.client.get(edit_url).status_code, 200)
         exhibition.is_active = False
         exhibition.save(update_fields=["is_active"])
         self.assertEqual(self.client.post(remove_url).status_code, 302)
@@ -535,7 +561,9 @@ class CreatorStudioTests(TestCase):
         )
         self.client.force_login(self.teacher)
         url = reverse("creator:exhibit_edit", args=[exhibition.pk, exhibit.pk])
-        self.assertContains(self.client.get(url), "older job-style fields")
+        form = self.client.get(url).context["form"]
+        self.assertEqual(form["organization"].value(), "Newsroom")
+        self.assertEqual(form["salary"].value(), "MXN 1000")
         response = self.client.post(url, {
             "title": "Editor", "category": "Jobs", "icon": "?", "position": 1,
             "is_active": "on", "organization": "Publisher", "salary": "MXN 1200",

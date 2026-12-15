@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block game_theme_css %}<link rel="stylesheet" href="{% static 'rise_and_roll/css/game.css' %}">{% endblock %}
+{% block game_theme_css %}
+<link rel="stylesheet" href="{% static 'rise_and_roll/css/game.css' %}">
+<link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}">
+{% endblock %}
 {% block title %}Teacher dashboard · Ludora{% endblock %}
 
 {% block content %}
@@ -46,6 +49,8 @@
         app-game-card-cluebound
       {% elif game.code == 'RISE_AND_ROLL' %}
         rr-dashboard-card
+      {% elif game.code == 'WORD_HEIST' %}
+        wh-dashboard-card
       {% endif %}
 
       {% if not game.is_active %}
@@ -92,10 +97,14 @@
           alt="Cluebound: Follow the Trail"
         >
 
+      {% elif game.code == "RISE_AND_ROLL" %}
+        {% include "rise_and_roll/logo.html" with logo_class="app-game-card-logo" logo_alt="Rise & Roll: Climb the Trail" only %}
+      {% elif game.code == "WORD_HEIST" %}
+        {% include "word_heist/logo.html" with logo_class="app-game-card-logo" only %}
+
       {% else %}
 
         <h2>{{ game.title }}</h2>
-        {% if game.code == 'RISE_AND_ROLL' %}<p>Climb the Trail</p>{% endif %}
 
       {% endif %}
 
@@ -146,7 +155,7 @@
             Create Session
           </a>
 
-        {% elif game.code == "RISE_AND_ROLL" %}
+        {% elif game.code == "RISE_AND_ROLL" or game.code == "WORD_HEIST" %}
           <a class="app-btn app-btn-game app-btn-gold" href="{% url 'sessions:create_session' game.id %}">Choose activity</a>
 
         {% else %}

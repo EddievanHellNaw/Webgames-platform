@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'creator/css/creator.css' %}">{% endblock %}
+{% block title %}{{ label }} · Creator Studio{% endblock %}
+
+{% block content %}
+<section class="creator-dashboard">
+  <header class="creator-hero">
+    <a class="creator-back-link" href="{% url 'creator:dashboard' %}">← Creator Studio</a>
+    <span class="app-kicker">{{ label }}</span>
+    <h1>{% if item %}{% firstof item.title item.name %}{% elif kind == "fantasy-roles" %}Create a dungeon{% elif kind == "fantasy-character" %}Create a character{% else %}Create a Rise &amp; Roll activity{% endif %}</h1>
+    {% if item %}
+      <p>{% if item.is_active %}{% if item.is_shared %}Published in the shared library.{% else %}Published for your classes.{% endif %}{% else %}Draft: not available to play.{% endif %}</p>
+    {% else %}
+      <p>Save a draft if you're still working. Publish when the activity is ready for your classes.</p>
+    {% endif %}
+    <nav class="creator-section-links" aria-label="On this page">
+      <a href="#builder-details">Details</a>
+      {% if rooms %}<a href="#dungeon-rooms-heading">Dungeon rooms</a>{% endif %}
+      {% if kind == 'rise-and-roll' %}<a href="#board-settings">Board and special spaces</a>{% endif %}
+    </nav>
+  </header>
+
+  <section class="app-panel creator-editor-panel" aria-label="Builder">
+    {% if locked %}<p class="creator-draft-notice">A live session is using this content. Finish the session to edit it.</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="creator-details-form">
+      {% csrf_token %}
+      {% include "creator/form_feedback.html" %}
+      {% for heading, fields in sections %}
+        <fieldset class="creator-builder-fields" {% if locked %}disabled{% endif %}>
+          <legend id="{% if forloop.first %}builder-details{% else %}board-settings{% endif %}" tabindex="-1">{{ heading }}</legend>
+          {% for field in fields %}
+            <div class="creator-field">{{ field.as_field_group }}</div>
+          {% endfor %}
+        </fieldset>
+      {% endfor %}
+
+      {% if rooms %}
+        <section aria-labelledby="dungeon-rooms-heading">
+          <h2 id="dungeon-rooms-heading" tabindex="-1">Dungeon rooms</h2>
+          <p>Build up to nine rooms. Save a room to add another. The game connects the rooms into a route and shuffles their contents when play starts.</p>
+          {{ rooms.management_form }}
+          {{ rooms.non_form_errors }}
+          {% for room in rooms %}
+            <fieldset class="creator-builder-fields" {% if locked %}disabled{% endif %}>
+              <legend>{% if room.instance.pk %}Room {{ forloop.counter }}{% else %}Add a room{% endif %}</legend>
+              {{ room.non_field_errors }}
+              {% for field in room %}
+                {% if field.is_hidden %}{{ field }}{{ field.errors }}{% else %}
+                  <div class="creator-field">{{ field.as_field_group }}</div>
+                {% endif %}
+              {% endfor %}
+            </fieldset>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if not locked %}
+        <div class="creator-form-actions">
+          {% if item.is_active %}
+            <button class="app-btn app-btn-primary" type="submit" name="action" value="publish">Save changes</button>
+          {% else %}
+            <button class="app-btn app-btn-primary" type="submit" name="action" value="draft">Save draft</button>
+            <button class="app-btn app-btn-secondary" type="submit" name="action" value="publish">Publish</button>
+          {% endif %}
+        </div>
+      {% endif %}
+    </form>
+    {% if item.is_active and not locked %}
+      <form method="post" class="creator-form-actions">
+        {% csrf_token %}
+        <button class="app-btn app-btn-secondary" type="submit" name="action" value="unpublish">Unpublish</button>
+      </form>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

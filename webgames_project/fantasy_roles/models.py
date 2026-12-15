@@ -19,6 +19,12 @@ def spend_character_ap(character, amount):
     return True
 
 class CharacterClass(models.Model):
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="created_fantasy_classes",
+    )
+    exclusive_dungeons = models.ManyToManyField("Dungeon", blank=True, related_name="exclusive_classes")
+    is_shared = models.BooleanField(default=False)
     name = models.CharField(max_length=100, unique=True)
     slug = models.SlugField(max_length=100, unique=True)
 
@@ -429,6 +435,11 @@ class Dungeon(models.Model):
         BALANCED = "BALANCED", "Balanced"
         TREASURE_HEAVY = "TREASURE_HEAVY", "Treasure-heavy"
 
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="created_fantasy_dungeons",
+    )
+    is_shared = models.BooleanField(default=False)
     name = models.CharField(max_length=150, unique=True)
     slug = models.SlugField(max_length=150, unique=True)
 

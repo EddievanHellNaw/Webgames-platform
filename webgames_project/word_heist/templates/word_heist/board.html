@@ -1,0 +1,17 @@
+<p class="wh-loot">Remaining treasures: {{ remaining|join:", "|default:"none" }}</p>
+<div class="wh-board-frame">
+  <div class="wh-board" style="--wh-columns: {{ width }};" data-wh-theme="{{ theme }}"
+    {% if feedback.correct %}data-wh-movement="{{ match.pk }}:{{ feedback.number }}" data-wh-from="{{ feedback.start }}" data-wh-crew="{{ feedback.crew_id }}"{% endif %}>
+    {% if background %}<img class="wh-board-background" src="{{ background }}" alt="">{% endif %}
+    {% for row in rows %}{% for cell in row %}
+      <div class="wh-cell{% if cell.legal %} wh-legal{% endif %}" data-wh-coordinate="{{ cell.coordinate }}">
+        <span class="wh-coordinate" aria-hidden="true">{{ cell.coordinate }}</span>
+        {% if cell.treasure %}<span class="wh-treasure" aria-hidden="true">♛</span>{% endif %}
+        {% for crew in cell.tokens %}
+          <span class="wh-token wh-side-{{ crew.side }}" data-wh-token="{{ crew.pk }}" aria-hidden="true">{% if crew.side == 0 %}R{% else %}F{% endif %}</span>
+        {% endfor %}
+        {% if cell.legal %}<button class="wh-square" type="button" data-wh-square="{{ cell.value }}" aria-label="Select {{ cell.coordinate }}" aria-pressed="false" hidden></button>{% endif %}
+      </div>
+    {% endfor %}{% endfor %}
+  </div>
+</div>

@@ -24,6 +24,7 @@ from games.models import GameTemplate
 from roleplay.models import RolePlayRun, RolePlaySituation
 from roleplay.services import RoleAssignmentError, assign_roles_to_run
 from rise_and_roll import services as rise_services, views as rise_views
+from word_heist import services as heist_services, views as heist_views
 from treasure_hunt.models import Exhibition, TreasureHuntRun
 
 from .models import GameSession, Participant
@@ -57,8 +58,10 @@ def teacher_end_all_sessions(request):
     owned = GameSession.objects.filter(teacher=request.user)
     rise = owned.filter(game_template__code=GameTemplate.GameCode.RISE_AND_ROLL)
     ended_count = rise_services.end_sessions(rise)
+    heists = owned.filter(game_template__code=GameTemplate.GameCode.WORD_HEIST, status=GameSession.Status.ACTIVE)
+    ended_count += sum(heist_services.end(pk) for pk in list(heists.values_list("pk", flat=True)))
     ended_count += owned.filter(status=GameSession.Status.ACTIVE).exclude(
-        game_template__code=GameTemplate.GameCode.RISE_AND_ROLL,
+        game_template__code__in=(GameTemplate.GameCode.RISE_AND_ROLL, GameTemplate.GameCode.WORD_HEIST),
     ).update(status=GameSession.Status.ENDED, ended_at=timezone.now())
     messages.success(request, f"Ended {ended_count} active session{'s' if ended_count != 1 else ''}. Reports and student work remain available.")
     return redirect("sessions:teacher_session_history")
@@ -79,6 +82,9 @@ def teacher_session_report(request, join_code):
 @require_POST
 def teacher_end_session(request, join_code):
     session = get_object_or_404(GameSession, join_code=join_code, teacher=request.user)
+    if session.game_template.code == GameTemplate.GameCode.WORD_HEIST:
+        heist_services.end(session.pk)
+        return redirect("word_heist:monitor", join_code=join_code)
     if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
         rise_services.end_sessions(GameSession.objects.filter(pk=session.pk), include_lobby=True)
         return redirect("rise_and_roll:monitor", join_code=join_code)
@@ -138,6 +144,8 @@ def create_session(request, game_id):
     # -----------------------------------------------
     if game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
         return rise_views.select_activity(request, game_template)
+    if game_template.code == GameTemplate.GameCode.WORD_HEIST:
+        return heist_views.select_activity(request, game_template)
 
     if game_template.code == GameTemplate.GameCode.ROLE_PLAY:
 
@@ -241,8 +249,13 @@ def teacher_lobby(request, join_code):
     # ============================================================
     # Active-game redirects
     # ============================================================
-    if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL and session.status != GameSession.Status.LOBBY:
-        return redirect('rise_and_roll:monitor', join_code=join_code)
+    if session.game_template.code == GameTemplate.GameCode.WORD_HEIST and session.status != GameSession.Status.LOBBY:
+        return redirect("word_heist:monitor", join_code=join_code)
+    if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
+        if session.status == GameSession.Status.LOBBY and not hasattr(session, "rise_run"):
+            return rise_views.select_activity(request, session.game_template, lobby=session)
+        if session.status != GameSession.Status.LOBBY:
+            return redirect("rise_and_roll:monitor", join_code=join_code)
 
     if (
         session.game_template.code
@@ -375,6 +388,8 @@ def start_session(request, join_code):
 
     if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
         return redirect('rise_and_roll:teams', join_code=join_code)
+    if session.game_template.code == GameTemplate.GameCode.WORD_HEIST:
+        return redirect("word_heist:teams", join_code=join_code)
 
     # Don't start an already finished session.
     if session.status == GameSession.Status.ENDED:
@@ -670,6 +685,8 @@ def join_session(request, join_code):
                 with transaction.atomic():
                     if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL and not rise_services.lock_lobby(session.pk):
                         raise ValueError('This game has already started. Ask your teacher for help rejoining.')
+                    if session.game_template.code == GameTemplate.GameCode.WORD_HEIST and not heist_services.lock_lobby(session.pk):
+                        raise ValueError("This game has already started. Ask your teacher for help rejoining.")
                     participant = Participant.objects.create(
                         session=session,
                         display_name=display_name,
@@ -766,6 +783,8 @@ def redirect_to_game_step(session):
 
 
 def get_game_step_url(session):
+    if session.game_template.code == GameTemplate.GameCode.WORD_HEIST:
+        return reverse("word_heist:student", kwargs={"join_code": session.join_code})
     if session.game_template.code == GameTemplate.GameCode.RISE_AND_ROLL:
         return reverse('rise_and_roll:student', kwargs={'join_code': session.join_code})
 

@@ -3,13 +3,28 @@
   {% if fragment %}{% include "rise_and_roll/errors.html" %}{% endif %}
   <div class="rr-team-grid">
     {% for item in summaries %}
-    <section class="rr-panel">
-      <h2>{% if selected %}Team board{% else %}<a href="{% url 'rise_and_roll:team_detail' session.join_code item.team.pk %}" data-focus="team-{{ item.team.pk }}">{{ item.team }}</a>{% endif %}</h2>
+    <section class="rr-panel rr-project-team">
+      <h2>{{ item.team }}</h2>
       {% if item.team.winner %}
-        <p><strong>Winner: {{ item.team.winner }}</strong></p>
-      {% elif session.status == 'ENDED' %}
-        <p>Session ended · no winner</p>
+        <p class="rr-project-lead"><strong>{{ item.team.winner }} wins!</strong></p>
+      {% elif item.leaders %}
+        <p class="rr-project-lead">
+          {% if item.leaders|length > 1 %}Tied for the lead{% else %}Leading{% endif %}
+          <strong>{{ item.leaders|join:", " }}</strong> · Space {{ item.lead_position }}
+        </p>
       {% endif %}
+      <div class="rr-project-answer">
+        {% if item.latest_answer %}
+          <h3>Latest answer · {{ item.latest_answer.player }}</h3>
+          <p class="rr-answer">{{ item.latest_answer.answer.text }}</p>
+        {% else %}
+          <p>No answers yet.</p>
+        {% endif %}
+      </div>
+      <details class="rr-monitor-details" data-monitor-details="team-{{ item.team.pk }}">
+        <summary data-focus="team-{{ item.team.pk }}">Team details</summary>
+      {% if session.status == 'ENDED' and not item.team.winner %}<p>Session ended · no winner</p>{% endif %}
+      {% if not selected %}<p><a href="{% url 'rise_and_roll:team_detail' session.join_code item.team.pk %}" data-focus="board-{{ item.team.pk }}">Board and turn history</a></p>{% endif %}
       {% if item.spaces %}
         {% include "rise_and_roll/board.html" with spaces=item.spaces players=item.players only %}
       {% else %}
@@ -23,7 +38,7 @@
         {% if turn.answer %}<p class="rr-answer"><strong>Answer:</strong> {{ turn.answer.text }}</p>{% endif %}
         {% if turn.phase == 'WAITING_FOR_REVIEW' %}<p>{{ item.votes }} of {{ item.eligible }} reviews received</p>{% endif %}
         {% if session.status == 'ACTIVE' and not item.team.winner %}
-          <form method="post" class="rr-controls">
+          <form method="post" class="rr-controls" hx-post="{{ request.path }}" hx-target="#rr-live" hx-swap="outerHTML" hx-sync="#rr-live:replace">
             {% csrf_token %}
             <input type="hidden" name="team" value="{{ item.team.pk }}">
             <input type="hidden" name="turn" value="{{ turn.pk }}">
@@ -38,10 +53,8 @@
       {% endwith %}
       <h3>Recent events</h3>
       <ul>{% for event in item.events %}<li>{{ event.message }}</li>{% empty %}<li>No events yet.</li>{% endfor %}</ul>
-    </section>
     {% if selected %}
-    <section class="rr-panel">
-      <h2>Turn history</h2>
+      <h3>Turn history</h3>
       <ol class="rr-history">
         {% for turn in item.history %}
         <li>
@@ -54,14 +67,22 @@
         </li>
         {% endfor %}
       </ol>
-    </section>
     {% endif %}
+      </details>
+    </section>
     {% endfor %}
   </div>
-  {% if session.status == 'ACTIVE' %}
-  <form method="post" class="rr-panel">
-    {% csrf_token %}
-    <button name="action" value="end" data-focus="end">End session</button>
-  </form>
-  {% endif %}
+  <details class="rr-panel rr-monitor-details" data-monitor-details="session">
+    <summary data-focus="session">Session controls</summary>
+    <p>Join code: <strong>{{ session.join_code }}</strong></p>
+    <p><a href="{% url 'sessions:teacher_session_report' session.join_code %}" data-focus="report">Session analytics and CSV</a></p>
+    <p><a href="{% url 'sessions:teacher_recovery' session.join_code %}" data-focus="recover">Help a student rejoin</a></p>
+    {% if selected %}<p><a href="{% url 'rise_and_roll:monitor' session.join_code %}" data-focus="all-teams">All teams</a></p>{% endif %}
+    {% if session.status == 'ACTIVE' %}
+    <form method="post" hx-post="{{ request.path }}" hx-target="#rr-live" hx-swap="outerHTML" hx-sync="#rr-live:replace">
+      {% csrf_token %}
+      <button name="action" value="end" data-focus="end">End session</button>
+    </form>
+    {% endif %}
+  </details>
 </div>

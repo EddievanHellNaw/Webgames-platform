@@ -5,7 +5,8 @@
 .adventure-graph {
   --graph-choice: #82b4ff;
   --graph-automatic: #f3c45b;
-  --graph-line-muted: #647893;
+  --graph-line-muted: #788ba6;
+  --graph-start: #294ed8;
   min-inline-size: 0;
 }
 .adventure-graph > summary {
@@ -15,7 +16,7 @@
   cursor: pointer;
 }
 .adventure-graph :is(summary, button, select, a, [tabindex="0"]):focus-visible {
-  outline: 3px solid var(--graph-choice);
+  outline: 3px solid #82b4ff;
   outline-offset: 3px;
 }
 .adventure-graph-intro { max-width: 68ch; }
@@ -58,10 +59,13 @@
 .adventure-graph-map {
   position: relative;
   display: grid;
-  gap: 2.75rem 4rem;
-  inline-size: max-content;
-  min-inline-size: 100%;
-  padding: 2rem;
+  align-items: center;
+  justify-items: center;
+  grid-auto-rows: 3.7rem;
+  column-gap: 1rem;
+  min-inline-size: max(100%, calc(8rem * var(--graph-columns)));
+  padding: 1.6rem;
+  padding-block-end: 3.1rem;
 }
 .adventure-graph-map canvas {
   position: absolute;
@@ -71,25 +75,42 @@
   pointer-events: none;
 }
 .adventure-graph-node {
+  position: relative;
   z-index: 1;
   display: grid;
-  align-content: center;
-  gap: 0.25rem;
-  border: 1px solid #627da2;
-  border-radius: 0.6rem;
-  padding: 0.7rem;
+  place-items: center;
+  inline-size: 3.3rem;
+  block-size: 3.3rem;
+  border: 2px solid var(--graph-line-muted);
+  border-radius: 50%;
+  padding: 0;
   background: #17263a;
   color: #f2f6fc;
-  font: inherit;
-  text-align: start;
-  overflow-wrap: anywhere;
+  font: 750 1rem/1 system-ui, sans-serif;
   cursor: pointer;
 }
-.adventure-graph-node small { color: #b5c7df; }
-.adventure-graph-node[data-start] { border-inline-start: 4px solid var(--graph-choice); }
-.adventure-graph-node[data-mode="TERMINAL"] { border-inline-start: 4px solid #82d9b7; }
-.adventure-graph-node[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--graph-choice); }
-.adventure-graph-node[data-weight-match] { border-color: var(--graph-automatic); }
+.adventure-graph-node-label {
+  position: absolute;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-start: 50%;
+  translate: -50%;
+  inline-size: 7rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: #e1eaff;
+  font: 600 0.74rem/1.2 system-ui, sans-serif;
+  text-align: center;
+  text-shadow: 0 1px 2px #101b2b, 0 0 4px #101b2b;
+  pointer-events: none;
+}
+.adventure-graph-node[data-mode="TERMINAL"] { border-color: #82d9b7; }
+.adventure-graph-node[data-start] { background: var(--graph-start); border-color: var(--graph-choice); color: #fff; }
+.adventure-graph-node:hover { border-color: var(--graph-choice); }
+.adventure-graph-node[aria-pressed="true"] { box-shadow: 0 0 0 3px #a9bbfa; }
+.adventure-graph-node[data-weight-match] { border-color: var(--graph-automatic); color: var(--graph-automatic); }
+.adventure-graph-node[data-start][data-weight-match] { color: #fff; }
 .adventure-graph-inspector { margin-block-start: 1rem; }
 .adventure-graph-station-head h3 { margin: 0.5rem 0; }
 .adventure-graph-edges {

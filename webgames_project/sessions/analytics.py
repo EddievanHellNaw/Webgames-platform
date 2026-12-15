@@ -2,11 +2,13 @@
 
 from collections import Counter, defaultdict
 
+from django.db.models import Count
 from django.urls import reverse
 
 from choose_adventure.models import AdventureRun, AdventureWrittenResponse, TeamDecision
 from fantasy_roles.models import BossActionLog, PartyDungeonRun, PlayerCharacter, RoomAttempt
 from games.models import GameTemplate
+from rise_and_roll.models import Answer, Turn, Vote
 from roleplay.models import RoleAssignment, RolePlayRecordResponse, RolePlayRecordSubmission, RolePlayRun
 from treasure_hunt.models import TreasureHuntRun
 
@@ -134,6 +136,52 @@ def session_analytics(session):
         data["examples"] = [
             _excerpt(answer.participant.display_name, answer.station.title, answer.text)
             for answer in answers[:12]
+        ]
+    elif code == GameTemplate.GameCode.WORD_HEIST:
+        run = getattr(session, "word_heist_run", None)
+        if not run:
+            return data
+        data["activity"] = run.configuration["activity"]
+        data["monitor_url"] = reverse("word_heist:monitor", args=[session.join_code])
+        data["metrics"] += [
+            ("Matches", run.matches.count()),
+            ("Matches with a winner", run.matches.filter(winner__isnull=False).count()),
+        ]
+    elif code == GameTemplate.GameCode.RISE_AND_ROLL:
+        run = getattr(session, "rise_run", None)
+        if not run:
+            return data
+        data["activity"] = run.configuration["title"]
+        data["export_url"] = reverse("rise_and_roll:export_reports", args=[session.join_code])
+        data["monitor_url"] = reverse("rise_and_roll:monitor", args=[session.join_code])
+        teams = list(run.teams.select_related("winner__participant"))
+        winners = [f"{team}: {team.winner}" for team in teams if team.winner_id]
+        turns = Turn.objects.filter(team__run=run)
+        answers = Answer.objects.filter(turn__team__run=run)
+        votes = Vote.objects.filter(turn__team__run=run)
+        outcomes = Counter({
+            Turn.Outcome(row["outcome"]).label: row["total"]
+            for row in turns.exclude(outcome="").values("outcome").annotate(total=Count("pk")).order_by()
+        })
+        vote_counts = Counter({
+            "Approve" if row["approved"] else "Reject": row["total"]
+            for row in votes.values("approved").annotate(total=Count("pk")).order_by()
+        })
+        submitted = answers.count()
+        data["metrics"] += [
+            ("Teams", len(teams)), ("Teams with a winner", len(winners)),
+            ("Answers submitted", submitted), ("Peer votes", sum(vote_counts.values())),
+        ]
+        data["summary"] = f"{submitted} answers submitted. {len(winners)} of {len(teams)} teams reached the finish."
+        if winners:
+            data["summary"] += " Winners: " + "; ".join(winners) + "."
+        if outcomes:
+            data["groups"].append(_group("Resolved turn outcomes", outcomes))
+        if vote_counts:
+            data["groups"].append(_group("Peer votes", vote_counts))
+        data["examples"] = [
+            _excerpt(answer.turn.player.participant.display_name, (answer.turn.challenge or {}).get("prompt", ""), answer.text)
+            for answer in answers.select_related("turn__player__participant").order_by("-submitted_at", "-pk")[:12]
         ]
     elif code == GameTemplate.GameCode.FANTASY_ROLES:
         data["export_url"] = reverse("fantasy_roles:export_reports", args=[session.join_code])

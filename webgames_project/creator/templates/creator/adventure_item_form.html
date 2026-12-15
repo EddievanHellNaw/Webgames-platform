@@ -8,27 +8,18 @@
 <section class="creator-dashboard">
   <header class="creator-hero">
     <a class="creator-back-link" href="{{ back_url }}">← {{ story.title }}</a>
-    <span class="app-kicker">Adventure Builder</span>
-    <h1>{% if item %}Edit{% else %}Add{% endif %} {{ item_label|lower }}</h1>
+    <h1>{% if item %}Edit{% else %}Add{% endif %} {{ item_label|lower }}{% if item.title %}: {{ item.title }}{% elif item.name %}: {{ item.name }}{% endif %}</h1>
     {% if item_label == 'Weight' %}<p>This score starts at zero for each team. Choice cards can optionally add or subtract points; automatic routes can test a minimum or maximum.</p>
-    {% elif item_label == 'Station' %}<p>Choice stations show decision cards. Automatic stations route teams by conditions. Endings must be terminal.</p>
+    {% elif item_label == 'Station' %}<p>A station is a scene. Let students pick what happens next, send them to a scene based on their scores, or end the story here.</p>
     {% elif item_label == 'Choice card' %}<p>Choose the next station and any built-in score changes. Custom weight values are optional and can be added after saving this card.</p>
-    {% elif item_label == 'Automatic route' %}<p>Routes are tested from highest priority to lowest. Put conditional routes above an unconditional fallback route.</p>
+    {% elif item_label == 'Automatic route' %}<p>The game checks higher-priority routes first. Give the route with no conditions the lowest priority so it is used only when nothing else matches.</p>
     {% elif item_label == 'Route weight condition' %}<p>This route is available only when the selected custom weight meets its minimum and/or maximum.</p>
     {% endif %}
   </header>
   <section class="app-panel creator-editor-panel">
     <form method="post" enctype="multipart/form-data" class="creator-details-form">
       {% csrf_token %}
-      {% if form.non_field_errors %}<div class="creator-form-errors">{{ form.non_field_errors }}</div>{% endif %}
-      {% for field in form %}
-        <div class="creator-field{% if field.field.widget.input_type == 'checkbox' %} creator-checkbox-field{% endif %}">
-          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-          {{ field }}
-          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-          {% if field.errors %}<div class="creator-form-errors">{{ field.errors }}</div>{% endif %}
-        </div>
-      {% endfor %}
+      {% include "creator/form_fields.html" %}
       <div class="creator-form-actions"><button class="app-btn app-btn-primary" type="submit">Save {{ item_label|lower }}</button>
         <a class="app-btn app-btn-secondary" href="{{ back_url }}">Back</a></div>
     </form>

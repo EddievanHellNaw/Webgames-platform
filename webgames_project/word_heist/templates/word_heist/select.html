@@ -1,0 +1,36 @@
+{% extends "word_heist/layout.html" %}
+{% block heist_content %}
+<a href="{% url 'games:teacher_dashboard' %}">Teacher dashboard</a>
+<h1>Plan a Word Heist</h1>
+<form method="get" class="wh-panel wh-controls" action="{% url 'word_heist:select' %}">
+  <div>{{ form.level.label_tag }} {{ form.level }} {{ form.level.errors }}</div>
+  {% if level %}
+    <div>{{ form.activity.label_tag }} {{ form.activity }} {{ form.activity.errors }}</div>
+    <div>{{ form.board.label_tag }} {{ form.board }} {{ form.board.errors }}</div>
+  {% endif %}
+  <button type="submit">{% if level %}Review setup{% else %}Show activities{% endif %}</button>
+</form>
+{% if activity and board %}
+<section class="wh-panel">
+  <h2>{{ activity.title }} · {{ activity.level }}</h2>
+  <p>{{ activity.description }}</p>
+  <dl class="wh-facts">
+    <dt>Vocabulary focus</dt><dd>{{ activity.vocabulary_focus }}</dd>
+    <dt>Learning objectives</dt><dd>{{ activity.objectives }}</dd>
+    <dt>North / South</dt><dd>{{ activity.vertical }}</dd>
+    <dt>East / West</dt><dd>{{ activity.horizontal }}</dd>
+    <dt>Board</dt><dd>{{ board.name }} ({{ board.width }} × {{ board.height }}). {{ board.description }}</dd>
+    <dt>Rules</dt><dd>Roll a {{ dice_sides }}-sided die, move along one axis, and answer correctly to land. First to {{ win }} treasures wins.</dd>
+  </dl>
+  <h3>Teacher instructions</h3><p>{{ activity.teacher_instructions|linebreaksbr }}</p>
+  <h3>Student instructions</h3><p>{{ activity.student_instructions|linebreaksbr }}</p>
+  <form method="post" action="{% url 'word_heist:select' %}">
+    {% csrf_token %}
+    <input type="hidden" name="level" value="{{ activity.level }}">
+    <input type="hidden" name="activity" value="{{ activity.pk }}">
+    <input type="hidden" name="board" value="{{ board.pk }}">
+    <button>Create session</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

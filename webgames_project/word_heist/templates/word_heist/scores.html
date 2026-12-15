@@ -1,0 +1,5 @@
+<ul class="wh-scores" aria-label="Crew positions and treasure scores">
+  {% for crew in crews %}
+  <li class="wh-side-{{ crew.side }}"><strong>{{ crew }}</strong> · {{ crew.location }} · {{ crew.score }} treasure{{ crew.score|pluralize }}</li>
+  {% endfor %}
+</ul>

@@ -1,6 +1,7 @@
 {% extends "rise_and_roll/layout.html" %}
 {% block rise_content %}
 <header class="rr-header">
+  {% include "rise_and_roll/logo.html" only %}
   <a href="{% url 'sessions:teacher_lobby' session.join_code %}">Back to lobby and QR code</a>
   <h1>Configure teams</h1>
   <p>{{ run.configuration.title }} · Join code <strong>{{ session.join_code }}</strong></p>

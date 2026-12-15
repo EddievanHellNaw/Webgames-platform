@@ -21,4 +21,4 @@ python manage.py test rise_and_roll
 
 Create new activities, challenge banks, and reusable boards in Django admin. Sessions snapshot their content so later edits cannot alter active games or historical reviews. With the exception of unsent drafts and cosmetic animations, gameplay state lives in the database. The Position tab is the language challenge and peer-review view; a confirmed position is the last space the player earned, while a provisional position is the space they are trying to earn.
 
-The dashboard and game use a text wordmark until artwork is available. Store the future logo at `static/rise_and_roll/img/rise-and-roll-logo.png` within this app, and reference it with Django's static tag once it exists. The monitor and history are available now; CSV export and a dedicated analytics dashboard are outside the MVP.
+The dashboard and teacher screens use the logo at `static/rise_and_roll/img/rise-and-roll-logo.png` within this app. Open the session report from teacher session history or the monitor’s **Session controls** for analytics and a CSV of student work and turn results.

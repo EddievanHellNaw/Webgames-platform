@@ -31,7 +31,7 @@
           <span class="session-kicker">
             Your Information
           </span>
-          <h2>
+          <h2 id="join-form-title">
             Ready to Play?
           </h2>
         </div>
@@ -44,7 +44,7 @@
       {% endif %}
 
       {% if not join_closed %}
-        <form method="post" class="session-form">
+        <form method="post" class="session-form" aria-labelledby="join-form-title">
           {% csrf_token %}
 
             <div class="session-field">
@@ -53,6 +53,7 @@
                 type="text"
                 id="display_name"
                 name="display_name"
+                value="{{ request.POST.display_name }}"
                 placeholder="Example: Eddie"
                 autocomplete="name"
                 required
@@ -60,16 +61,16 @@
             </div>
 
             <div class="session-field">
-              <label for="student_id">Student ID</label>
+              <label for="student_id">Student ID (optional)</label>
               <input
                 type="text"
                 id="student_id"
                 name="student_id"
-                placeholder="Recommended"
-                inputmode="numeric"
+                value="{{ request.POST.student_id }}"
+                aria-describedby="student-id-help"
               >
-              <small>
-                Optional. Your Student ID helps your teacher identify you; use the same browser to return to your activity.
+              <small id="student-id-help">
+                This helps your teacher identify you. Use the same browser to return to your activity.
               </small>
             </div>
 
@@ -87,16 +88,16 @@
     {% if session.status != "ENDED" %}
       <article class="session-panel session-form-card">
         <span class="session-kicker">Lost your browser session?</span>
-        <h2>Recover your place</h2>
+        <h2 id="recover-form-title">Recover your place</h2>
         <p class="session-muted">Ask your teacher for a temporary recovery code. A Student ID alone cannot restore your progress.</p>
-        <form method="post" class="session-form">
+        <form method="post" class="session-form" aria-labelledby="recover-form-title">
           {% csrf_token %}
           <input type="hidden" name="action" value="recover">
           <div class="session-field">
             <label for="recovery_code">Recovery code</label>
             <input type="text" id="recovery_code" name="recovery_code" autocomplete="off" required>
           </div>
-          <button class="session-btn session-btn-primary session-btn-wide" type="submit">Return to my game</button>
+          <button class="session-btn session-btn-wide{% if join_closed %} session-btn-primary{% endif %}" type="submit">Return to my game</button>
         </form>
       </article>
     {% endif %}

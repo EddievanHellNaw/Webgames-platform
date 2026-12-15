@@ -1,0 +1,6 @@
+<dialog class="rr-turn-dialog rr-outcome-notice rr-notice-{{ tone }}" data-outcome-notice="{{ tone }}" aria-labelledby="rr-notice-{{ tone }}">
+  <h2 id="rr-notice-{{ tone }}">{{ title }}</h2>
+  <form method="dialog">
+    <button autofocus type="submit">{% if tone == "victory" %}Back to board{% else %}Continue{% endif %}</button>
+  </form>
+</dialog>

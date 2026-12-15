@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{% static 'treasure_hunt/css/treasure_hunt.css' %}">
 {% endblock %}
 {% block content %}
-<main class="th-shell" id="museum-top">
+<div class="th-shell" id="museum-top">
   <header class="th-hero">
     <div class="th-hero-top">
       <span class="th-eyebrow"><span class="th-gem" aria-hidden="true">◇</span> The Discovery Museum</span>
@@ -77,7 +77,7 @@
     <span aria-hidden="true">✧</span>
     <p>Explore the exhibits and use their clues to complete your report.</p>
   </footer>
-</main>
+</div>
 
 <details class="th-report-dock" id="investigation-report" {% if reopen_report %}open{% endif %}>
   <summary class="th-report-toggle">

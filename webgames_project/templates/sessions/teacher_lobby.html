@@ -7,6 +7,9 @@
   {% else %}
     <link rel="stylesheet" href="{% static 'webgames/css/session-lobby.css' %}">
   {% endif %}
+  {% if session.game_template.code == "WORD_HEIST" %}
+    <link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}">
+  {% endif %}
 {% endblock %}
 {% block title %}Lobby · {{ session.title }}{% endblock %}
 
@@ -79,7 +82,10 @@
           Status: {{ session.get_status_display }}
         </span>
       </div>
-      {% if session.status == "LOBBY" and session.game_template.code == "RISE_AND_ROLL" %}
+      {% if session.status == "LOBBY" and session.game_template.code == "WORD_HEIST" %}
+        {% include "word_heist/logo.html" only %}
+        <a class="fr-btn fr-btn-primary" href="{% url 'word_heist:teams' session.join_code %}">Configure Matches</a>
+      {% elif session.status == "LOBBY" and session.game_template.code == "RISE_AND_ROLL" %}
         <a class="fr-btn fr-btn-primary" href="{% url 'rise_and_roll:teams' session.join_code %}">Configure Teams</a>
       {% elif session.status == "LOBBY" %}
         <form class="fr-lobby-start-form" method="post" action="{% url 'sessions:start_session' session.join_code %}">

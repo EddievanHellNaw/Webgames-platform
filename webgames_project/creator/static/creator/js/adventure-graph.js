@@ -15,46 +15,68 @@ function arrangeStoryNodes(nodes, edges) {
   }
 
   const lastLayer = Math.max(...depths.values()) + 1;
-  const rows = new Map();
+  const layers = new Map();
   for (const [id, node] of nodes) {
     const column = (depths.get(id) ?? lastLayer) + 1;
-    const row = (rows.get(column) ?? 0) + 1;
-    rows.set(column, row);
-    node.style.gridColumn = column;
-    node.style.gridRow = row;
+    if (!layers.has(column)) layers.set(column, []);
+    layers.get(column).push(node);
   }
-  return { initial: queue[0], columns: Math.max(...rows.keys()) };
+  const height = Math.max(...[...layers.values()].map(layer => layer.length));
+  for (const [column, layer] of layers) {
+    layer.forEach((node, index) => {
+      node.style.gridColumn = column;
+      node.style.gridRow = height - layer.length + index * 2 + 1;
+    });
+  }
+  return { initial: queue[0], columns: Math.max(...layers.keys()) };
 }
 
-function arrow(context, from, to, lane, colors, edge) {
-  const forward = to.left > from.right;
-  const endX = to.left;
-  const endY = to.top + to.height / 2 + lane;
-  const startX = forward ? from.right : from.left;
-  const startY = from.top + from.height / 2 + lane - (edge.source === edge.target ? 13 : 0);
+function markStoryNodes(nodes) {
+  const endings = [...nodes.values()].filter(node => node.dataset.mode === "TERMINAL");
+  let index = 0;
+  for (const node of nodes.values()) {
+    let mark;
+    if (node.hasAttribute("data-start")) mark = "S";
+    else if (endings.length === 1 && node === endings[0]) mark = "T";
+    else {
+      // Reserve S and T so the start and a single terminal remain recognizable.
+      const letters = "ABCDEFGHIJKLMNOPQRUVWXYZ";
+      mark = letters[index] ?? String(index + 1);
+      index += 1;
+    }
+    node.querySelector("[data-node-mark]").textContent = mark;
+  }
+}
+
+function drawConnection(context, from, to, lane, colors, kind) {
   context.beginPath();
-  context.moveTo(startX, startY);
-  if (forward) {
-    const middle = (startX + endX) / 2;
-    context.bezierCurveTo(middle, startY, middle, endY, endX, endY);
-  } else if (edge.source === edge.target) {
-    context.bezierCurveTo(startX - 32, startY - 15, endX - 32, endY + 22, endX, endY);
+  let endX, endY, angle;
+  if (from === to) {
+    endX = to.x + to.radius;
+    endY = to.y;
+    context.moveTo(from.x, from.y - from.radius);
+    context.bezierCurveTo(from.x, from.y - 40, endX + 28, endY - 38, endX, endY);
+    angle = Math.atan2(38, -28);
   } else {
-    const rail = Math.min(from.top, to.top) - 16 - Math.abs(lane);
-    context.lineTo(startX - 16, startY);
-    context.lineTo(startX - 16, rail);
-    context.lineTo(endX - 16, rail);
-    context.lineTo(endX - 16, endY);
+    angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const x = Math.cos(angle);
+    const y = Math.sin(angle);
+    const startRadius = Math.sqrt(from.radius ** 2 - lane ** 2);
+    const endRadius = Math.sqrt(to.radius ** 2 - lane ** 2);
+    endX = to.x - x * endRadius - y * lane;
+    endY = to.y - y * endRadius + x * lane;
+    context.moveTo(from.x + x * startRadius - y * lane, from.y + y * startRadius + x * lane);
     context.lineTo(endX, endY);
   }
   context.strokeStyle = colors.stroke;
   context.lineWidth = colors.width;
-  context.setLineDash(edge.kind === "automatic" ? [6, 4] : []);
+  context.setLineDash(kind === "automatic" ? [5, 4] : []);
   context.stroke();
   context.beginPath();
   context.moveTo(endX, endY);
-  context.lineTo(endX - 8, endY - 4);
-  context.lineTo(endX - 8, endY + 4);
+  for (const side of [-0.42, 0.42]) {
+    context.lineTo(endX - 8 * Math.cos(angle + side), endY - 8 * Math.sin(angle + side));
+  }
   context.closePath();
   context.fillStyle = colors.stroke;
   context.fill();
@@ -74,23 +96,26 @@ function drawStoryEdges(canvas, map, nodes, edges, selection, weight) {
   const points = new Map([...nodes].map(([id, node]) => {
     const rect = node.getBoundingClientRect();
     return [id, {
-      left: rect.left - box.left,
-      right: rect.right - box.left,
-      top: rect.top - box.top,
-      height: rect.height,
+      x: rect.left - box.left + rect.width / 2,
+      y: rect.top - box.top + rect.height / 2,
+      radius: rect.width / 2 + 1,
     }];
   }));
   const lanes = new Map();
+  const directions = new Set(edges.map(edge => `${edge.source}:${edge.target}`));
   for (const edge of edges) {
     const key = `${edge.source}:${edge.target}`;
     const index = lanes.get(key) ?? 0;
     lanes.set(key, index + 1);
-    const lane = (index % 2 ? -1 : 1) * Math.min(18, Math.ceil(index / 2) * 7);
+    const reverse = directions.has(`${edge.target}:${edge.source}`);
+    const lane = reverse
+      ? Math.min(15, 4 + index * 4)
+      : (index % 2 ? -1 : 1) * Math.min(15, Math.ceil(index / 2) * 6);
     const active = weight ? edge.weights.includes(weight) : edge.source === selection;
     const color = styles.getPropertyValue(`--graph-${active ? edge.kind : "line-muted"}`);
-    arrow(context, points.get(edge.source), points.get(edge.target), lane, {
-      stroke: color.trim(), width: active ? 3 : 1.5,
-    }, edge);
+    drawConnection(context, points.get(edge.source), points.get(edge.target), lane, {
+      stroke: color.trim(), width: active ? 2.6 : 1.7,
+    }, edge.kind);
   }
 }
 
@@ -108,8 +133,10 @@ function setupAdventureGraph(graph) {
     })),
   );
   const { initial, columns } = arrangeStoryNodes(nodes, edges);
+  markStoryNodes(nodes);
   const weight = graph.querySelector("[data-graph-weight]");
-  map.style.gridTemplateColumns = `repeat(${columns}, 11rem)`;
+  map.style.setProperty("--graph-columns", columns);
+  map.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
   let selected = initial;
   let frame;
   function redraw() {

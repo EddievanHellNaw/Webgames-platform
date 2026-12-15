@@ -1,3 +1,4 @@
+import csv
 from io import StringIO
 from unittest.mock import patch
 
@@ -53,8 +54,25 @@ class ClassroomTests(TestCase):
     def setup_game(self, count, size=3):
         self.browsers = self.join(count)
         self.client.post(self.url("teams"), {"action": "distribute", "size": size})
-        self.assertRedirects(self.client.post(self.url("teams"), {"action": "start"}), self.url("monitor"))
+        with patch("rise_and_roll.services.shuffled_spaces", return_value=self.run.configuration["spaces"]):
+            self.assertRedirects(self.client.post(self.url("teams"), {"action": "start"}), self.url("monitor"))
         return self.run.teams.first()
+
+    def test_new_teams_get_distinct_persisted_mystery_boards(self):
+        browsers = self.join(6)
+        self.client.post(self.url("teams"), {"action": "distribute", "size": 3})
+        first = self.run.teams.first()
+        self.assertEqual(first.configuration, self.run.configuration)
+        self.assertRedirects(self.client.post(self.url("teams"), {"action": "start"}), self.url("monitor"))
+        first, second = self.run.teams.all()
+        self.assertNotEqual(first.spaces, second.spaces)
+        original_kinds = sorted(space["kind"] for space in self.run.configuration["spaces"].values())
+        self.assertEqual(sorted(space["kind"] for space in first.spaces.values()), original_kinds)
+        first_player = first.players.first()
+        response = browsers[first_player.participant_id].get(self.url("student"))
+        self.assertContains(response, "<small>Special</small>")
+        self.assertNotContains(response, "<small>Trap</small>")
+        self.assertEqual(self.run.teams.get(pk=first.pk).spaces, first.spaces)
 
     def current(self, team):
         return team.turns.first()
@@ -98,6 +116,16 @@ class ClassroomTests(TestCase):
         self.activity.is_active = False
         self.activity.save()
         self.assertEqual(self.client.post(self.creation, {"activity": self.activity.slug}).status_code, 404)
+
+    def test_incomplete_lobby_can_choose_activity_without_losing_join_code(self):
+        self.run.delete()
+        lobby = self.shared("teacher_lobby")
+        setup = self.client.get(lobby, {"activity": self.activity.slug})
+        self.assertContains(setup, "Finish session setup")
+        self.assertRedirects(self.client.post(lobby, {"activity": self.activity.slug}), lobby)
+        self.assertEqual(GameSession.objects.count(), 1)
+        self.assertEqual(GameSession.objects.get(pk=self.session.pk).rise_run.activity_id, self.activity.pk)
+        self.assertContains(self.client.get(lobby), "Configure Teams")
 
     def test_seed_twice_keeps_existing_ids(self):
         ids = set(self.activity.challenges.values_list("pk", flat=True))
@@ -146,7 +174,7 @@ class ClassroomTests(TestCase):
         self.assertEqual(self.client.post(self.url("teams"), {"action": "start"}).status_code, 404)
         self.assertEqual(self.teacher_action(turn, "skip").status_code, 404)
 
-    def test_roll_provisional_persists_and_review_guidance_is_private(self):
+    def test_provisional_roll_persists_and_review_shows_only_submission(self):
         team = self.setup_game(3)
         turn = self.current(team)
         peer = team.players.exclude(pk=turn.player_id).first()
@@ -163,15 +191,25 @@ class ClassroomTests(TestCase):
         reconnect = guest.get(self.url("student"))
         self.assertContains(reconnect, turn.challenge["prompt"])
         self.assertContains(reconnect, "pending 4")
+        self.assertEqual(reconnect.context["players"][0].cell["position"], 0)
         self.assertNotContains(reconnect, "Review guidance:")
-        self.assertNotContains(self.browsers[peer.participant_id].get(self.url("student")), turn.challenge["prompt"])
+        peer_browser = self.browsers[peer.participant_id]
+        waiting = peer_browser.get(self.url("student"))
+        self.assertContains(waiting, "Awaiting answer")
+        self.assertNotContains(waiting, turn.challenge["prompt"])
         self.answer(turn)
         self.send(turn.player, turn, "answer", answer="Duplicate")
         self.assertEqual(Answer.objects.get(turn=turn).text, "My response")
         self.assertNotContains(guest.get(self.url("student")), "Review guidance:")
-        self.assertContains(self.browsers[peer.participant_id].get(self.url("student")), "Review guidance:")
+        review = peer_browser.get(self.url("student"))
+        self.assertContains(review, "My response")
+        self.assertContains(review, 'value="approve"')
+        self.assertContains(review, 'value="reject"')
+        self.assertNotContains(review, "Review guidance:")
+        self.assertNotContains(review, "Example:")
         fragment = guest.get(self.url("student"), HTTP_HX_REQUEST="true")
         self.assertContains(fragment, "0 of 2 reviews received")
+        self.assertContains(fragment, 'id="rr-vote-progress"')
         self.assertNotContains(fragment, "<!DOCTYPE html>")
         recovery = self.client.post(reverse(
             "sessions:teacher_recovery_code", args=[self.session.join_code, turn.player.participant_id]
@@ -216,6 +254,26 @@ class ClassroomTests(TestCase):
         turn.refresh_from_db()
         self.assertEqual((turn.outcome, turn.final_position), ("approved", 6))
         self.assertTrue(Event.objects.filter(turn=turn, kind="effect").exists())
+        response = self.browsers[first.participant_id].get(self.url("student"))
+        self.assertContains(response, f"{turn.player} advances 2 spaces!")
+        self.assertContains(response, 'data-outcome-notice="advance"')
+        monitor = self.client.get(self.url("monitor"))
+        self.assertContains(monitor, f"Latest answer · {turn.player}")
+        self.assertContains(monitor, "My response")
+        self.assertContains(monitor, "Space 6")
+        self.assertContains(monitor, "Team details")
+
+    def test_setback_popup_shows_the_effect_distance(self):
+        team = self.setup_game(2)
+        turn = self.current(team)
+        Player.objects.filter(pk=turn.player_id).update(position=13)
+        Turn.objects.filter(pk=turn.pk).update(start=13)
+        self.roll(turn)
+        self.answer(turn)
+        self.review(turn, [True])
+        response = self.browsers[turn.player.participant_id].get(self.url("student"))
+        self.assertContains(response, f"{turn.player} moves back 3 spaces!")
+        self.assertContains(response, 'data-outcome-notice="setback"')
 
     def test_teacher_rejection_does_not_award_movement_or_reuse_challenge(self):
         team = self.setup_game(2)
@@ -230,6 +288,39 @@ class ClassroomTests(TestCase):
         self.assertEqual(next_turn.player_id, turn.player_id)
         self.roll(next_turn)
         self.assertNotEqual(next_turn.challenge["key"], turn.challenge["key"])
+
+    def test_teacher_report_and_csv_include_saved_turns_and_are_owner_only(self):
+        team = self.setup_game(3)
+        turn = self.current(team)
+        self.roll(turn)
+        self.send(turn.player, turn, "answer", answer="=1+2\nWritten practice")
+        self.review(turn, [True, True])
+        self.client.post(self.url("monitor"), {"action": "end"})
+        report = self.shared("teacher_session_report")
+        export = self.url("export_reports")
+        summary = self.client.get(report)
+        self.assertContains(summary, "Resolved turn outcomes")
+        self.assertContains(summary, "Written practice")
+        self.assertContains(summary, export)
+        self.assertEqual(dict(summary.context["analytics"]["metrics"])["Peer votes"], 2)
+        download = self.client.get(export)
+        self.assertEqual(download["Content-Type"], "text/csv; charset=utf-8")
+        rows = list(csv.DictReader(StringIO(download.content.decode("utf-8-sig"))))
+        saved = next(row for row in rows if row["Written response"])
+        self.assertEqual(saved["Written response"], "'=1+2\nWritten practice")
+        self.assertEqual((saved["Outcome"], saved["Approvals"], saved["Final space"]), ("Approved", "2", "6"))
+        self.assertEqual(saved["Special effect"], "Advance")
+        self.assertEqual({row["Student"] for row in rows}, {str(player) for player in team.players.all()})
+        self.assertEqual(self.browsers[turn.player.participant_id].get(export).status_code, 302)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(report).status_code, 404)
+        self.assertEqual(self.client.get(export).status_code, 404)
+
+    def test_lobby_export_includes_unassigned_students(self):
+        self.join(1)
+        download = self.client.get(self.url("export_reports"))
+        row, = csv.DictReader(StringIO(download.content.decode("utf-8-sig")))
+        self.assertEqual((row["Student"], row["Team"], row["Turn"]), ("Student 0", "Not assigned", ""))
 
     def test_board_effects_are_single_step_and_bounded(self):
         config = self.run.configuration
@@ -250,6 +341,9 @@ class ClassroomTests(TestCase):
         self.answer(turn)
         self.review(turn, [True])
         self.assertTrue(turn.player.skip_next)
+        response = self.browsers[turn.player.participant_id].get(self.url("student"))
+        self.assertContains(response, f"{turn.player} skips their next turn!")
+        self.assertContains(response, 'data-outcome-notice="skip"')
         peer_turn = self.current(team)
         self.assertNotEqual(peer_turn.player_id, turn.player_id)
         self.teacher_action(peer_turn, "skip")
@@ -275,6 +369,7 @@ class ClassroomTests(TestCase):
         self.teacher_action(turn, "approve")
         self.teacher_action(turn, "reject")
         self.assertEqual(team_winner(team), turn.player_id)
+        self.assertContains(self.browsers[turn.player.participant_id].get(self.url("student")), f"{turn.player} wins!")
         self.assertIsNone(team_winner(second))
         self.assertEqual(self.current(second).phase, Turn.Phase.ROLL)
         self.assertContains(self.client.get(self.url("team_detail", team.pk)), "Turn history")

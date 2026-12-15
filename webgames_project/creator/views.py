@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -88,14 +89,19 @@ def role_play_readiness(situation):
     return issues
 
 
-def has_live_role_play_run(situation):
-    return situation.runs.filter(
-        game_session__status__in=(GameSession.Status.LOBBY, GameSession.Status.ACTIVE)
+def has_session_using_content(runs):
+    return runs.filter(
+        Q(game_session__status=GameSession.Status.ACTIVE)
+        | Q(game_session__status=GameSession.Status.LOBBY, game_session__participants__isnull=False)
     ).exists()
 
 
-def editable_role_play(situation):
-    if situation.is_active:
+def has_live_role_play_run(situation):
+    return has_session_using_content(situation.runs)
+
+
+def editable_role_play(situation, *, allow_published=False):
+    if situation.is_active and not allow_published:
         raise PermissionDenied("Unpublish this situation before editing its role cards.")
     if has_live_role_play_run(situation):
         raise PermissionDenied("End the existing session before changing its role cards.")
@@ -112,21 +118,36 @@ def treasure_hunt_readiness(exhibition):
 
 
 def has_live_treasure_hunt_run(exhibition):
-    return exhibition.runs.filter(
-        game_session__status__in=(GameSession.Status.LOBBY, GameSession.Status.ACTIVE)
-    ).exists()
+    return has_session_using_content(exhibition.runs)
 
 
-def editable_treasure_hunt(exhibition):
-    if exhibition.is_active:
+def editable_treasure_hunt(exhibition, *, allow_published=False):
+    if exhibition.is_active and not allow_published:
         raise PermissionDenied("Unpublish this exhibition before editing its content.")
     if has_live_treasure_hunt_run(exhibition):
         raise PermissionDenied("End the existing session before changing its content.")
 
 
+def save_child_edit(form, child, activity, readiness):
+    """Roll back edits that introduce a new publication blocker."""
+    with transaction.atomic():
+        existing = set(readiness(activity)) if activity.is_active else set()
+        child.save()
+        if activity.is_active:
+            issues = [issue for issue in readiness(activity) if issue not in existing]
+            if issues:
+                transaction.set_rollback(True)
+                for issue in issues:
+                    form.add_error(None, issue)
+                return False
+    return True
+
+
 @login_required
 def creator_dashboard(request):
     require_studio_teacher(request)
+    from .classroom_builders import CLASSROOM_BUILDERS
+
     collections = [
         {
             "kind": kind,
@@ -136,6 +157,13 @@ def creator_dashboard(request):
         }
         for kind, builder in BUILDERS.items()
     ]
+    collections.extend({
+        "kind": kind,
+        "label": label,
+        "description": description,
+        "items": model.objects.filter(created_by=request.user),
+        "classroom_builder": True,
+    } for kind, (model, _, label, description) in CLASSROOM_BUILDERS.items())
     return render(
         request,
         "creator/dashboard.html",
@@ -146,6 +174,10 @@ def creator_dashboard(request):
 @login_required
 def content_create(request, kind):
     require_studio_teacher(request)
+    from .classroom_builders import CLASSROOM_BUILDERS, classroom_editor
+
+    if kind in CLASSROOM_BUILDERS:
+        return classroom_editor(request, kind)
     builder = BUILDERS.get(kind)
     if builder is None:
         raise Http404("Unknown activity type.")
@@ -157,6 +189,7 @@ def content_create(request, kind):
         activity.created_by = request.user
         activity.is_active = False
         activity.save()
+        messages.success(request, "Draft saved. You can now add the materials for your activity.")
         return redirect("creator:edit", kind=kind, pk=activity.pk)
 
     return render(request, "creator/details_form.html", {
@@ -167,6 +200,10 @@ def content_create(request, kind):
 @login_required
 def content_edit(request, kind, pk):
     require_studio_teacher(request)
+    from .classroom_builders import CLASSROOM_BUILDERS, classroom_editor
+
+    if kind in CLASSROOM_BUILDERS:
+        return classroom_editor(request, kind, pk)
     builder = BUILDERS.get(kind)
     if builder is None:
         raise Http404("Unknown activity type.")
@@ -182,6 +219,7 @@ def content_edit(request, kind, pk):
     form = builder["form"](request.POST or None, request.FILES or None, instance=activity)
     if request.method == "POST" and form.is_valid():
         form.save()
+        messages.success(request, "Activity details saved.")
         return redirect("creator:edit", kind=kind, pk=activity.pk)
 
     context = {
@@ -265,10 +303,9 @@ def role_card_edit(request, pk, role_pk):
     require_studio_teacher(request)
     situation = get_object_or_404(RolePlaySituation, pk=pk, created_by=request.user)
     role = get_object_or_404(RoleCard, pk=role_pk, situation=situation)
-    editable_role_play(situation)
+    editable_role_play(situation, allow_published=True)
     form = RoleCardForm(request.POST or None, instance=role)
-    if request.method == "POST" and form.is_valid():
-        form.save()
+    if request.method == "POST" and form.is_valid() and save_child_edit(form, role, situation, role_play_readiness):
         messages.success(request, "Role card updated.")
         return redirect("creator:edit", kind="role-play", pk=pk)
     return render(request, "creator/role_card_form.html", {
@@ -304,7 +341,7 @@ def treasure_child_editor(request, pk, model, form_class, item_pk, item_label, k
     require_studio_teacher(request)
     exhibition = get_object_or_404(Exhibition, pk=pk, created_by=request.user)
     item = get_object_or_404(model, pk=item_pk, exhibition=exhibition) if item_pk else None
-    editable_treasure_hunt(exhibition)
+    editable_treasure_hunt(exhibition, allow_published=model is Exhibit and item is not None)
     legacy_exhibit = model is Exhibit and item is not None and any(
         getattr(item, field) for field in (
             "organization", "location", "salary", "schedule", "requirements",
@@ -323,11 +360,11 @@ def treasure_child_editor(request, pk, model, form_class, item_pk, item_label, k
                 saved_item, key_field,
                 unique_child_slug(model, exhibition, key_field, form.cleaned_data[source_field]),
             )
-        saved_item.save()
-        messages.success(request, f"{item_label} saved.")
-        if model is Exhibit and item is None:
-            return redirect("creator:exhibit_edit", pk=pk, exhibit_pk=saved_item.pk)
-        return redirect("creator:edit", kind="treasure-hunt", pk=pk)
+        if save_child_edit(form, saved_item, exhibition, treasure_hunt_readiness):
+            messages.success(request, f"{item_label} saved.")
+            if model is Exhibit and item is None:
+                return redirect("creator:exhibit_edit", pk=pk, exhibit_pk=saved_item.pk)
+            return redirect("creator:edit", kind="treasure-hunt", pk=pk)
     return render(request, "creator/treasure_child_form.html", {
         "form": form, "exhibition": exhibition, "item": item, "item_label": item_label,
         "sections": item.sections.all() if model is Exhibit and item else None,
@@ -349,7 +386,7 @@ def owned_exhibit(request, pk, exhibit_pk):
     require_studio_teacher(request)
     exhibition = get_object_or_404(Exhibition, pk=pk, created_by=request.user)
     exhibit = get_object_or_404(Exhibit, pk=exhibit_pk, exhibition=exhibition)
-    editable_treasure_hunt(exhibition)
+    editable_treasure_hunt(exhibition, allow_published=True)
     return exhibition, exhibit
 
 

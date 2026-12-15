@@ -1,4 +1,5 @@
 """Reusable activity content and independent classroom team games."""
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -6,6 +7,10 @@ from choose_adventure.models import AdventureStory
 
 
 class Board(models.Model):
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="created_rise_boards",
+    )
     title = models.CharField(max_length=120)
     size = models.PositiveSmallIntegerField(validators=[MinValueValidator(2), MaxValueValidator(200)])
 
@@ -34,6 +39,11 @@ class Space(models.Model):
 
 
 class Activity(models.Model):
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="created_rise_activities",
+    )
+    is_shared = models.BooleanField(default=False)
     slug = models.SlugField(unique=True)
     title = models.CharField(max_length=120)
     description = models.TextField()
@@ -79,6 +89,13 @@ class Run(models.Model):
 
 
 class Team(models.Model):
+    spaces = models.JSONField(null=True, blank=True)
+
+    @property
+    def configuration(self):
+        config = self.run.configuration
+        return config if self.spaces is None else {**config, "spaces": self.spaces}
+
     run = models.ForeignKey(Run, on_delete=models.CASCADE, related_name="teams")
     number = models.PositiveSmallIntegerField()
     winner = models.ForeignKey("Player", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")

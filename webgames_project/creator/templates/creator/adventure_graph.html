@@ -1,5 +1,5 @@
 <details class="app-panel creator-editor-panel adventure-graph" data-adventure-graph>
-  <summary>Story graph</summary>
+  <summary id="story-graph">Story graph</summary>
   {% if story_graph %}
     <p class="adventure-graph-intro">Select a station to inspect its connections. Choices change team scores; automatic routes use the first matching rule in priority order. This map shows saved, active paths.</p>
     <div class="adventure-graph-controls" data-graph-controls hidden>
@@ -30,9 +30,11 @@
         {% for node in story_graph %}
           <button type="button" class="adventure-graph-node" data-node="{{ node.station.pk }}"
                   data-mode="{{ node.station.advance_mode }}" {% if node.station.is_start %}data-start{% endif %}
+                  aria-label="{{ node.station.title }} · {% if node.station.is_start %}Start · {% endif %}{{ node.station.get_advance_mode_display }}"
+                  title="{{ node.station.title }}"
                   aria-pressed="false" aria-controls="graph-station-{{ node.station.pk }}">
-            <small>{% if node.station.is_start %}Start · {% endif %}{{ node.station.get_advance_mode_display }}</small>
-            <strong>{{ node.station.title }}</strong>
+            <span data-node-mark aria-hidden="true">{{ forloop.counter }}</span>
+            <span class="adventure-graph-node-label" aria-hidden="true">{{ node.station.title }}</span>
           </button>
         {% endfor %}
       </div>

@@ -9,62 +9,58 @@
 {% block content %}
 <section class="creator-dashboard">
   <header class="creator-hero">
-    <span class="app-kicker">Teacher Tools</span>
     <h1>Creator Studio</h1>
-    <p>Start a classroom activity, then return here to refine it. Complete builders are available for all three games.</p>
+    <a class="creator-shortcut" href="#creator-library-title">Go to my activities</a>
   </header>
 
   <section class="app-panel" aria-labelledby="creator-builders-title">
     <div class="app-panel-heading">
       <div>
-        <span class="app-kicker">Game Builders</span>
-        <h2 id="creator-builders-title">Create an activity draft</h2>
+        <h2 id="creator-builders-title">Create an activity</h2>
       </div>
     </div>
     <div class="creator-game-grid">
       {% for collection in collections %}
+        {% if collection.description %}
         <article class="creator-game-card creator-game-card-active">
-          <div class="creator-game-card-icon" aria-hidden="true">
-            {% if collection.kind == 'role-play' %}🎭{% elif collection.kind == 'treasure-hunt' %}🗺{% else %}🧭{% endif %}
-          </div>
           <div class="creator-game-card-body">
-            <span class="creator-status creator-status-ready">Playable builder</span>
             <h3>{{ collection.label }}</h3>
             <p>{{ collection.description }}</p>
             <div class="creator-game-card-actions">
-              <a class="app-btn app-btn-primary" href="{% url 'creator:create' collection.kind %}">Create draft</a>
+              <a class="app-btn app-btn-primary" href="{% url 'creator:create' collection.kind %}" aria-label="{% if collection.kind == 'fantasy-roles' %}Create dungeon{% else %}Create draft: {{ collection.label }}{% endif %}">{% if collection.kind == 'fantasy-roles' %}Create dungeon{% else %}Create draft{% endif %}</a>
+              {% if collection.kind == 'fantasy-roles' %}
+                <a class="app-btn app-btn-secondary" href="{% url 'creator:create' 'fantasy-character' %}">Create character</a>
+              {% endif %}
             </div>
           </div>
         </article>
+        {% endif %}
       {% endfor %}
     </div>
-    <p class="app-muted-text creator-builder-note">Each game supports its content and publication. Adventures also support optional custom weights for choice cards and automatic routes.</p>
   </section>
 
   <section class="app-panel creator-my-content" aria-labelledby="creator-library-title">
     <div class="app-panel-heading">
       <div>
-        <span class="app-kicker">Library</span>
-        <h2 id="creator-library-title">My Content</h2>
+        <h2 id="creator-library-title" tabindex="-1">My activities</h2>
       </div>
     </div>
-    <p class="app-muted-text">Only activities owned by your account appear here. Existing platform content remains in the game library.</p>
     <div class="creator-library-grid">
       {% for collection in collections %}
         <section class="creator-library-group" aria-labelledby="collection-{{ collection.kind }}">
           <div class="creator-library-heading">
             <h3 id="collection-{{ collection.kind }}">{{ collection.label }}</h3>
-            <a href="{% url 'creator:create' collection.kind %}">New draft</a>
+            <a href="{% url 'creator:create' collection.kind %}" aria-label="New draft: {{ collection.label }}">New draft</a>
           </div>
           {% for item in collection.items %}
             <article class="creator-library-item">
               <div>
-                <strong>{{ item.title }}</strong>
+                <strong>{% firstof item.title item.name %}</strong>
                 <small>{% if item.is_active %}Published{% else %}Draft{% endif %}</small>
               </div>
               <div class="creator-form-actions">
-                <a class="app-btn app-btn-secondary" href="{% url 'creator:edit' collection.kind item.pk %}">Open builder</a>
-                <a class="app-btn app-btn-secondary" href="{% url 'creator:delete' collection.kind item.pk %}">Delete</a>
+                <a class="app-btn app-btn-secondary" href="{% url 'creator:edit' collection.kind item.pk %}" aria-label="Edit {% firstof item.title item.name %}">Edit</a>
+                {% if not collection.classroom_builder %}<a class="app-btn app-btn-secondary creator-delete-link" href="{% url 'creator:delete' collection.kind item.pk %}" aria-label="Delete {% firstof item.title item.name %}">Delete</a>{% endif %}
               </div>
             </article>
           {% empty %}

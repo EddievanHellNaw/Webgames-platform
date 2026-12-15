@@ -16,8 +16,9 @@
 </head>
 
 <body>
-  <main class="fr-app-shell">
-    <nav class="app-top-nav">
+  <a class="app-skip-link" href="#main-content">Skip to main content</a>
+  <div class="fr-app-shell">
+    <nav class="app-top-nav" aria-label="Main">
   <a class="app-brand" href="{% url 'games:teacher_dashboard' %}">
     <span class="app-brand-mark">◆</span>
     <span>Ludora</span>
@@ -33,9 +34,10 @@
   Dashboard
 </a>
 
-<a class="app-btn" href="{% url 'logout' %}">
-  Log out
-</a>
+          <form class="app-nav-logout" method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="app-btn" type="submit">Log out</button>
+          </form>
         {% else %}
           <a class="app-btn app-btn-primary" href="{% url 'login' %}">
   Log in
@@ -44,6 +46,7 @@
       </div>
     </nav>
 
+    <main id="main-content" tabindex="-1">
     {% if messages %}
       <section class="fr-message-list">
         {% for message in messages %}
@@ -55,6 +58,7 @@
     {% endif %}
 
     {% block content %}{% endblock %}
-  </main>
+    </main>
+  </div>
 </body>
 </html>

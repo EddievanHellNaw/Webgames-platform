@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{% static 'treasure_hunt/css/treasure_hunt.css' %}">
 {% endblock %}
 {% block content %}
-<main class="th-shell th-teacher">
+<div class="th-shell th-teacher">
   <header class="th-hero th-hero-compact">
     <p class="th-eyebrow">Teacher / Live Investigation</p>
     <h1>{{ run.exhibition.title }}</h1>
@@ -41,5 +41,5 @@
     </details>
     {% empty %}<p class="th-muted">No students have joined this session yet.</p>{% endfor %}
   </section>
-</main>
+</div>
 {% endblock %}

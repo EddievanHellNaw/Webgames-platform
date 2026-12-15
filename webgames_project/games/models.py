@@ -8,6 +8,7 @@ class GameTemplate(models.Model):
         TREASURE_HUNT = "TREASURE_HUNT", "Treasure Hunt"
         ROLE_PLAY = "ROLE_PLAY", "Role Play"
         RISE_AND_ROLL = "RISE_AND_ROLL", "Rise & Roll"
+        WORD_HEIST = "WORD_HEIST", "Word Heist"
 
     code = models.CharField(
         max_length=50,

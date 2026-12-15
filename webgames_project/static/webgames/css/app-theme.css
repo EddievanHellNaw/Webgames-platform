@@ -48,6 +48,26 @@ img {
   max-width: 100%;
 }
 
+:where(a[href], button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #111;
+}
+
+.app-skip-link {
+  position: fixed;
+  z-index: 1000;
+  inset: 0.5rem auto auto 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--app-bg);
+  color: var(--app-text);
+}
+
+.app-skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+
 .fr-app-shell {
   width: min(1180px, 100%);
   margin: 0 auto;
@@ -97,6 +117,16 @@ img {
   align-items: center;
   gap: 0.65rem;
   flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-nav-logout {
+  margin: 0;
+}
+
+.app-nav-logout .app-btn {
+  font-size: inherit;
 }
 
 /* Shared app utility aliases. The fr-* names remain for Fantasy Roles templates. */
@@ -464,6 +494,7 @@ input[type="submit"].app-btn {
   }
 
   .app-nav-links .app-btn,
+  .app-nav-logout,
   .app-game-card .app-btn {
     width: 100%;
   }

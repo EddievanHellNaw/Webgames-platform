@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="{% static 'treasure_hunt/css/health-museum.css' %}">
 {% endblock %}
 {% block content %}
-<main class="th-shell th-health-shell" id="museum-top">
+<div class="th-shell th-health-shell" id="museum-top">
   <header class="th-hero th-health-hero">
     <div class="th-hero-top">
       <span class="th-eyebrow"><span class="th-gem" aria-hidden="true">✚</span> Health Discovery Museum</span>
@@ -100,7 +100,7 @@
     <span aria-hidden="true">✧</span>
     <p>These are not real patients. This is for English class.</p>
   </footer>
-</main>
+</div>
 
 <details class="th-report-dock" id="investigation-report" {% if reopen_report %}open{% endif %}>
   <summary class="th-report-toggle">

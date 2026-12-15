@@ -1,7 +1,9 @@
 {% extends "rise_and_roll/layout.html" %}
 {% block rise_content %}
 <header class="rr-header">
+  {% include "rise_and_roll/logo.html" only %}
   <h1>Rise &amp; Roll <small>Climb the Trail</small></h1>
+  {% if lobby %}<p>Choose an activity to finish setting up lobby <strong>{{ lobby.join_code }}</strong>. Your join code stays the same.</p>{% endif %}
 </header>
 <section class="rr-panel" aria-labelledby="rr-select">
   <h2 id="rr-select">Choose a lesson</h2>
@@ -36,17 +38,11 @@
   <h3>Student instructions</h3>
   <p>{{ activity.student_instructions }}</p>
   <h3>{{ activity.board.title }} · {{ activity.board.size }} spaces plus Start</h3>
-  <ul class="rr-inline-list">
-  {% for space in activity.board.spaces.all %}
-    {% if space.kind != "NORMAL" %}
-    <li>{{ space.position }}: {{ space.get_kind_display }}{% if space.effect %} ({% if space.kind == "SHORTCUT" or space.kind == "TRAP" %}to space {{ space.effect }}{% else %}{{ space.effect|stringformat:"+d" }} spaces{% endif %}){% endif %}</li>
-    {% endif %}
-  {% endfor %}
-  </ul>
+  <p>Each team gets a shuffled board. Special effects are revealed when players land on them.</p>
   <p>{{ activity.challenges.count }} language challenges</p>
   <form method="post">
     {% csrf_token %}<input type="hidden" name="activity" value="{{ activity.slug }}">
-    <button type="submit">Create session</button>
+    <button type="submit">{% if lobby %}Finish session setup{% else %}Create session{% endif %}</button>
   </form>
 </section>
 {% endif %}

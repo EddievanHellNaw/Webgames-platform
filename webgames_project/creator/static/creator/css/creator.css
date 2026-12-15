@@ -4,7 +4,9 @@
 
 .creator-dashboard {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
+    overflow-wrap: anywhere;
 }
 
 
@@ -13,64 +15,15 @@
    ============================================================ */
 
 .creator-hero {
-    position: relative;
-    overflow: hidden;
-
-    border: 1px solid var(--app-border);
-    border-radius: 26px;
-
-    padding: clamp(1.25rem, 4vw, 2.25rem);
-
-    background:
-        radial-gradient(
-            circle at top right,
-            rgba(47, 128, 237, 0.18),
-            transparent 28rem
-        ),
-        linear-gradient(
-            180deg,
-            rgba(15, 25, 43, 0.96),
-            rgba(6, 11, 20, 0.98)
-        );
-
-    box-shadow:
-        0 18px 44px rgba(0, 0, 0, 0.24);
-}
-
-
-.creator-hero::after {
-    content: "✦";
-
-    position: absolute;
-    right: clamp(1rem, 5vw, 3rem);
-    top: 50%;
-
-    transform: translateY(-50%);
-
-    font-size: clamp(5rem, 14vw, 9rem);
-
-    color: rgba(243, 196, 91, 0.08);
-
-    pointer-events: none;
+    padding: .75rem 0 1rem;
+    border-block-end: 1px solid var(--app-border);
 }
 
 
 .creator-hero h1 {
-    position: relative;
-    z-index: 1;
-
-    margin:
-        0.25rem
-        0
-        0.65rem;
-
-    font-size:
-        clamp(2.2rem, 7vw, 4.3rem);
-
-    line-height: 0.95;
-
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    margin: .25rem 0 .65rem;
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    line-height: 1.12;
 }
 
 
@@ -106,7 +59,6 @@
     position: relative;
 
     display: grid;
-    grid-template-columns: 72px 1fr;
 
     gap: 1rem;
 
@@ -138,28 +90,6 @@
 
 .creator-game-card-disabled {
     opacity: 0.68;
-}
-
-
-.creator-game-card-icon {
-    display: grid;
-    place-items: center;
-
-    width: 72px;
-    height: 72px;
-
-    border:
-        1px solid
-        var(--app-border);
-
-    border-radius: 18px;
-
-    background:
-        rgba(0, 0, 0, 0.25);
-
-    color: var(--app-gold);
-
-    font-size: 1.9rem;
 }
 
 
@@ -196,48 +126,6 @@
     margin-top: auto;
 
     padding-top: 1rem;
-}
-
-
-/* ============================================================
-   STATUS
-   ============================================================ */
-
-.creator-status {
-    display: inline-flex;
-    align-items: center;
-
-    padding:
-        0.28rem
-        0.55rem;
-
-    border:
-        1px solid
-        var(--app-border);
-
-    border-radius: 999px;
-
-    color: var(--app-muted);
-
-    background:
-        rgba(255, 255, 255, 0.045);
-
-    font-size: 0.72rem;
-    font-weight: 800;
-
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-
-.creator-status-ready {
-    color: #dcecff;
-
-    border-color:
-        rgba(47, 128, 237, 0.5);
-
-    background:
-        rgba(47, 128, 237, 0.12);
 }
 
 
@@ -305,7 +193,18 @@
 }
 
 /* Owned activity library and the first-stage details editor. */
-.creator-builder-note { margin: 1rem 0 0; line-height: 1.5; }
+.creator-section-links { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-top: .5rem; }
+.creator-section-links a,.creator-shortcut {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    color: #a9ccff;
+    text-underline-offset: .2em;
+}
+.creator-dashboard .creator-hero .app-kicker { text-transform: none; letter-spacing: normal; }
+.creator-dashboard :is(a,button,summary):focus-visible,
+.creator-dashboard [tabindex="-1"]:focus-visible { outline: 3px solid #82b4ff; outline-offset: 3px; }
+.creator-dashboard :is(h2,summary)[id] { scroll-margin-block-start: 1rem; }
 .creator-library-grid { display: grid; gap: 1rem; margin-top: 1rem; }
 .creator-library-group { min-width: 0; border: 1px solid var(--app-border); border-radius: 18px; padding: 1rem; background: rgba(255,255,255,.025); }
 .creator-library-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
@@ -314,18 +213,39 @@
 .creator-library-item { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-top: 1px solid var(--app-border); }
 .creator-library-item strong { display: block; overflow-wrap: anywhere; }
 .creator-library-item small { display: block; margin-top: .2rem; color: var(--app-muted); }
+.creator-library-item .creator-delete-link { background: transparent; }
 .creator-library-empty { margin: .25rem 0 0; }
 .creator-back-link { display: inline-block; margin-bottom: 1rem; }
-.creator-editor-panel { max-width: 780px; }
+.creator-editor-panel { min-inline-size: 0; }
 .creator-draft-notice { padding: .85rem 1rem; border: 1px solid rgba(243,196,91,.34); border-radius: 12px; color: #ffe3ad; background: rgba(243,196,91,.08); }
+.creator-draft-notice[data-state="published"] { color: var(--app-text); background: transparent; border-color: var(--app-border); }
+.creator-draft-notice p { margin: .5rem 0 0; }
 .creator-details-form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.creator-edit-fields { display: grid; gap: 1rem; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.creator-builder-fields {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 11px;
+}
+.creator-builder-fields legend { font-weight: 750; }
+.creator-builder-fields .creator-field fieldset { min-inline-size: 0; border: 0; margin: 0; padding: 0; }
+.creator-builder-fields .creator-field input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+.creator-builder-fields .helptext { color: var(--app-muted); }
 .creator-field { display: grid; gap: .4rem; }
 .creator-field label { font-weight: 750; }
 .creator-field input,.creator-field select,.creator-field textarea { width: 100%; min-width: 0; padding: .72rem .85rem; border: 1px solid var(--app-border-strong); border-radius: 11px; color: var(--app-text); background: #101b2b; font: inherit; }
 .creator-field textarea { min-height: 110px; resize: vertical; }
-.creator-field small { color: var(--app-muted); }
+.creator-field :is(small,.helptext) { color: var(--app-muted); font-size: .9rem; }
 .creator-field :is(input,select,textarea):focus-visible { outline: 3px solid #82b4ff; outline-offset: 2px; }
-.creator-form-errors { color: #ffacb5; }
+.creator-form-errors { color: #ffb7bf; border-inline-start: 3px solid currentColor; padding-inline-start: .85rem; }
+.creator-form-errors ul { margin: .4rem 0 0; padding-inline-start: 1.25rem; }
+.creator-form-errors a { color: inherit; text-decoration: underline; }
+.creator-field .errorlist { margin: 0; color: #ffb7bf; }
+.creator-field [aria-invalid="true"] { border-color: #ffb7bf; }
 .creator-form-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
 .creator-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
 .creator-section-heading h2 { margin: .25rem 0; }
@@ -338,7 +258,7 @@
 .creator-field.creator-checkbox-field { grid-template-columns: auto 1fr; align-items: center; }
 .creator-field.creator-checkbox-field label { grid-column: 2; grid-row: 1; }
 .creator-field.creator-checkbox-field input { grid-column: 1; grid-row: 1; width: 1.2rem; height: 1.2rem; }
-.creator-field.creator-checkbox-field small,.creator-field.creator-checkbox-field .creator-form-errors { grid-column: 1 / -1; }
+.creator-field.creator-checkbox-field :is(small,.helptext,.errorlist) { grid-column: 1 / -1; }
 .creator-form-actions button:disabled { opacity: .5; cursor: not-allowed; }
 
 @media (max-width: 560px) {
@@ -363,31 +283,15 @@
     }
 
 
-    .creator-game-card {
-        grid-template-columns: 1fr;
-    }
-
 }
 
 
 @media (max-width: 560px) {
 
     .creator-game-card {
-        grid-template-columns: 56px 1fr;
-
         min-height: 0;
 
         padding: 0.8rem;
-    }
-
-
-    .creator-game-card-icon {
-        width: 56px;
-        height: 56px;
-
-        border-radius: 15px;
-
-        font-size: 1.4rem;
     }
 
 

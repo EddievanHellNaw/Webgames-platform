@@ -67,6 +67,8 @@
     <section
       id="cya-map-drawer"
       class="cya-drawer"
+      aria-label="Map"
+      tabindex="-1"
     >
     </section>
 
@@ -74,6 +76,8 @@
     <section
       id="cya-log-drawer"
       class="cya-drawer"
+      aria-label="Log"
+      tabindex="-1"
     >
     </section>
 
@@ -81,18 +85,22 @@
     <section
       id="cya-journal-drawer"
       class="cya-drawer"
+      aria-label="Journal"
+      tabindex="-1"
     >
     </section>
 
   </div>
 
 
-  <nav class="cya-bottom-nav">
+  <nav class="cya-bottom-nav" aria-label="Adventure tools">
 
     <button
       class="cya-nav-button"
       type="button"
       data-cya-panel="map"
+      aria-controls="cya-map-drawer"
+      aria-expanded="false"
     >
       <span class="cya-nav-icon">
         ◉
@@ -106,6 +114,8 @@
       class="cya-nav-button"
       type="button"
       data-cya-panel="log"
+      aria-controls="cya-log-drawer"
+      aria-expanded="false"
     >
       <span class="cya-nav-icon">
         ☰
@@ -119,6 +129,8 @@
       class="cya-nav-button"
       type="button"
       data-cya-panel="journal"
+      aria-controls="cya-journal-drawer"
+      aria-expanded="false"
     >
       <span class="cya-nav-icon">
         ✦
@@ -371,6 +383,7 @@ function closeCyaDrawers() {
         button.classList.remove(
           "is-active"
         );
+        button.setAttribute("aria-expanded", "false");
       }
     );
 }
@@ -417,10 +430,23 @@ document.addEventListener(
       button.classList.add(
         "is-active"
       );
+      button.setAttribute("aria-expanded", "true");
+      drawer.focus();
     }
   }
 );
 
+document.querySelector(".cya-game-screen").addEventListener("keydown", function (event) {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+
+  const button = document.querySelector("[data-cya-panel][aria-expanded='true']");
+  const drawer = event.target.closest(".cya-drawer.is-open");
+  if (!button || (!drawer && event.target !== button)) return;
+
+  event.preventDefault();
+  closeCyaDrawers();
+  button.focus();
+});
 
 /* ============================================================
    Populate Map / Log / Journal
@@ -513,7 +539,6 @@ document.body.addEventListener("htmx:afterSwap", function (event) {
   });
 });
 
-</script>
 </script>
 
 {% endblock %}

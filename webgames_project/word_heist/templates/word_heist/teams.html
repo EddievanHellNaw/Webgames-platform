@@ -1,0 +1,51 @@
+{% extends "word_heist/layout.html" %}
+{% block heist_content %}
+<a href="{% url 'sessions:teacher_lobby' session.join_code %}">Lobby and QR code</a>
+<h1>Configure matches</h1>
+<p>{{ run.configuration.activity }} · {{ run.configuration.board }} · Join code <strong>{{ session.join_code }}</strong></p>
+<section class="wh-panel">
+  <h2>Automatic distribution</h2>
+  <p>Choose a target crew size. Odd attendance can produce uneven crews.</p>
+  <form method="post" class="wh-controls">{% csrf_token %}
+    <label for="wh-size">Match format</label>
+    <select id="wh-size" name="size">
+      {% for size, label in sizes %}<option value="{{ size }}"{% if size == 2 %} selected{% endif %}>{{ label }} ({{ size }} per crew{% if size == 2 %}, recommended{% endif %})</option>{% endfor %}
+    </select>
+    <button name="action" value="distribute">Distribute students</button>
+  </form>
+</section>
+<section class="wh-panel">
+  <h2>Student assignments</h2>
+  <p>{{ participants|length }} joined. <a href="">Refresh roster</a> to include new arrivals.</p>
+  {% for participant in participants %}
+  <form method="post" class="wh-controls">{% csrf_token %}
+    <input type="hidden" name="participant" value="{{ participant.pk }}">
+    <label for="wh-crew-{{ participant.pk }}">{{ participant.display_name }}</label>
+    <select id="wh-crew-{{ participant.pk }}" name="crew" required{% if not matches %} disabled{% endif %}>
+      <option value="">Unassigned</option>
+      {% for match in matches %}
+      <optgroup label="Match {{ match.number }}">
+        {% for crew in match.crews.all %}<option value="{{ crew.pk }}"{% if participant.heist_member.crew_id == crew.pk %} selected{% endif %}>{{ crew }}</option>{% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+    <button name="action" value="move"{% if not matches %} disabled{% endif %}>Move student</button>
+  </form>
+  {% empty %}<p>No students have joined yet.</p>{% endfor %}
+</section>
+<div class="wh-cards">
+  {% for match in matches %}
+  <section class="wh-panel">
+    <h2>Match {{ match.number }}</h2>
+    {% for crew in match.crews.all %}
+      <h3 class="wh-side-{{ crew.side }}">{{ crew }}</h3>
+      <ul>{% for member in crew.members.all %}<li>{{ member.participant }}</li>{% empty %}<li>No students</li>{% endfor %}</ul>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+<form method="post" class="wh-panel">{% csrf_token %}
+  <p>Every student must be assigned, and both crews must have a player. Starting locks the roster.</p>
+  <button name="action" value="start"{% if not matches %} disabled{% endif %}>Start session</button>
+</form>
+{% endblock %}

@@ -356,7 +356,10 @@ def update_run_status_after_room_result(run):
     )
 
     if not uncleared_rooms_exist:
-        run.status = PartyDungeonRun.Status.BOSS_READY
+        if run.dungeon.created_by_id and not run.dungeon.is_shared and get_boss_template_for_run(run) is None:
+            run.status = PartyDungeonRun.Status.CLEARED
+        else:
+            run.status = PartyDungeonRun.Status.BOSS_READY
         run.current_turn_character = None
         run.failure_reason = PartyDungeonRun.FailureReason.NONE
         run.save(
@@ -5011,8 +5014,17 @@ def character_create(request, join_code):
             join_code=session.join_code,
         )
 
+    dungeon_id = (
+        PartyDungeonRun.objects.filter(party=enrollment.party).values_list("dungeon_id", flat=True).first()
+        if enrollment else None
+    )
+    allowed_dungeons = models.Q(exclusive_dungeons__isnull=True)
+    if dungeon_id is not None:
+        allowed_dungeons |= models.Q(exclusive_dungeons=dungeon_id)
     character_classes = (
         CharacterClass.objects
+        .filter(models.Q(created_by__isnull=True) | models.Q(created_by_id=session.teacher_id) | models.Q(is_shared=True))
+        .filter(allowed_dungeons)
         .filter(is_active=True)
         .prefetch_related(
             models.Prefetch(
@@ -5046,6 +5058,10 @@ def character_create(request, join_code):
             player_character.session = session
             player_character.participant = participant
             with transaction.atomic():
+                get_object_or_404(CharacterClass.objects.select_for_update(), pk=player_character.character_class_id)
+                player_character.character_class = get_object_or_404(
+                    character_classes, pk=player_character.character_class_id,
+                )
                 player_character.save()
                 if enrollment is not None:
                     party = enrollment.party
@@ -5551,13 +5567,15 @@ def party_dungeon_vote(request, session, participant):
     if PartyDungeonRun.objects.filter(party=party).exists():
         return redirect("fantasy_roles:party_lobby", join_code=session.join_code)
 
+    dungeons = Dungeon.objects.filter(
+        models.Q(created_by__isnull=True) | models.Q(created_by_id=session.teacher_id) | models.Q(is_shared=True),
+        is_active=True,
+    ).order_by("order", "name")
     if request.method == "POST":
-        dungeon = get_object_or_404(
-            Dungeon, pk=request.POST.get("dungeon_id"), is_active=True,
-        )
         with transaction.atomic():
             party = AdventuringParty.objects.select_for_update().get(pk=party.pk)
             if not PartyDungeonRun.objects.filter(party=party).exists():
+                dungeon = get_object_or_404(dungeons.select_for_update(), pk=request.POST.get("dungeon_id"))
                 DungeonVote.objects.update_or_create(
                     party=party, participant=participant,
                     defaults={"dungeon": dungeon},
@@ -5583,7 +5601,6 @@ def party_dungeon_vote(request, session, participant):
                         messages.success(request, "The party has chosen its dungeon. Create your character next.")
         return redirect("fantasy_roles:student_dungeon_select", join_code=session.join_code)
 
-    dungeons = Dungeon.objects.filter(is_active=True).order_by("order", "name")
     current_vote = DungeonVote.objects.filter(
         party=party, participant=participant,
     ).first()

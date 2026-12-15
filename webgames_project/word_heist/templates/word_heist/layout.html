@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Word Heist · Ludora{% endblock %}
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}">{% endblock %}
+{% block extra_head %}<script src="{% static 'word_heist/js/live.js' %}" defer></script>{% endblock %}
+{% block content %}
+<div class="wh-shell">
+  <header class="wh-header">{% include "word_heist/logo.html" only %}</header>
+  {% block heist_content %}{% endblock %}
+</div>
+{% endblock %}

@@ -90,6 +90,8 @@ class StudentRejoinTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "already in the game")
         self.assertContains(response, "Join Session")
+        self.assertContains(response, 'value="Another student"')
+        self.assertContains(response, 'value="ST-1"')
         self.assertEqual(self.game_session.participants.count(), 1)
         self.assertNotIn("participant_id", self.client.session)
 
