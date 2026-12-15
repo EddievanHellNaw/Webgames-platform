@@ -714,6 +714,68 @@ class CreatorStudioTests(TestCase):
         self.assertEqual(story_readiness(story), [])
         fallback.refresh_from_db()
 
+    def test_adventure_publish_requires_a_playable_opening(self):
+        story = AdventureStory.objects.create(
+            title="Opening story", slug="opening-story", english_level=2,
+            created_by=self.teacher, is_active=False,
+        )
+        AdventureCharacter.objects.create(story=story, name="Explorer", is_active=True)
+        start = StoryStation.objects.create(
+            story=story, title="Start", slug="start", story_text="Begin",
+            station_type="SYSTEM", advance_mode="AUTO", is_start=True,
+        )
+        decision = StoryStation.objects.create(
+            story=story, title="Decision", slug="decision", story_text="Choose",
+        )
+        ending = StoryStation.objects.create(
+            story=story, title="End", slug="end", story_text="Done",
+            station_type="ENDING", advance_mode="TERMINAL",
+        )
+        AutomaticRoute.objects.create(station=start, target_station=decision)
+        loop = AutomaticRoute.objects.create(
+            station=start, target_station=start, priority=1, min_knowledge=0,
+        )
+        choice = StoryChoice.objects.create(
+            station=decision, text="Continue", next_station=ending,
+            required_flags=["key"],
+        )
+        self.client.force_login(self.teacher)
+        url = reverse("creator:adventure_publish", args=[story.pk])
+
+        for problem in ("automatic routes loop", "no available choice"):
+            with self.subTest(problem=problem):
+                response = self.client.post(url, {"action": "publish"}, follow=True)
+                story.refresh_from_db()
+                self.assertFalse(story.is_active)
+                self.assertContains(response, problem)
+            if problem == "automatic routes loop":
+                loop.delete()
+
+        choice.required_flags = []
+        choice.save(update_fields=["required_flags"])
+        self.client.post(url, {"action": "publish"})
+        story.refresh_from_db()
+        self.assertTrue(story.is_active)
+
+    def test_published_role_play_keeps_its_student_briefing(self):
+        situation = RolePlaySituation.objects.create(
+            title="Published situation", slug="published-situation",
+            student_briefing="Talk to your partner.", is_active=True, created_by=self.teacher,
+        )
+        self.client.force_login(self.teacher)
+        url = reverse("creator:edit", args=["role-play", situation.pk])
+        details = {"title": situation.title, "student_briefing": "  "}
+        response = self.client.post(url, details)
+        self.assertContains(response, "Unpublish this situation before clearing its student briefing.")
+        situation.refresh_from_db()
+        self.assertEqual(situation.student_briefing, "Talk to your partner.")
+        self.assertTrue(situation.is_active)
+
+        self.client.post(reverse("creator:role_play_publish", args=[situation.pk]), {"action": "unpublish"})
+        self.assertRedirects(self.client.post(url, details), url)
+        situation.refresh_from_db()
+        self.assertEqual(situation.student_briefing, "")
+
     def test_adventure_builder_preserves_inactive_card_on_edit(self):
         story = AdventureStory.objects.create(
             title="Inactive story", slug="inactive-story", english_level=2,

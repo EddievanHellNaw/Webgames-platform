@@ -11,8 +11,11 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from choose_adventure.models import (
-    AdventureCharacter, AdventureStory, AutomaticRoute, AutomaticRouteWeight,
+    AdventureCharacter, AdventureStory, AdventureTeam, AutomaticRoute, AutomaticRouteWeight,
     StoryChoice, StoryChoiceWeight, StoryStation, StoryWeight,
+)
+from choose_adventure.services import (
+    MAX_AUTOMATIC_STEPS, first_matching_automatic_route, get_available_choices,
 )
 from sessions.models import GameSession
 
@@ -61,6 +64,28 @@ def route_is_fallback(route):
         route.max_knowledge is not None, route.required_flags,
         route.forbidden_flags, route.weight_conditions.exists(),
     ))
+
+
+def opening_issue(start):
+    """Check the opening with a fresh team's default scores and flags, without saving."""
+    team = AdventureTeam(current_station=start)
+    visited = set()
+    while team.current_station.advance_mode == StoryStation.AdvanceMode.AUTO:
+        station = team.current_station
+        if station.pk in visited:
+            return f'The opening automatic routes loop at "{station.title}".'
+        if len(visited) == MAX_AUTOMATIC_STEPS:
+            return f'The opening exceeds {MAX_AUTOMATIC_STEPS} automatic routes.'
+        visited.add(station.pk)
+        route = first_matching_automatic_route(team)
+        if route is None or route.target_station.story_id != start.story_id:
+            return f'No automatic route from "{station.title}" can advance a new team in this story.'
+        team.current_station = route.target_station
+
+    station = team.current_station
+    if station.advance_mode == StoryStation.AdvanceMode.CHOICE and not get_available_choices(team):
+        return f'New teams have no available choice at "{station.title}".'
+    return None
 
 
 def story_readiness(story):
@@ -128,6 +153,10 @@ def story_readiness(story):
                 )
         if not found_ending:
             issues.append("Connect the start station to at least one ending.")
+        elif not issues:
+            issue = opening_issue(starts[0])
+            if issue:
+                issues.append(issue)
     return issues
 
 

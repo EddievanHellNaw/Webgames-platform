@@ -206,6 +206,19 @@ def automatic_route_matches(route, team):
     return True
 
 
+MAX_AUTOMATIC_STEPS = 20
+
+
+def first_matching_automatic_route(team):
+    routes = (
+        AutomaticRoute.objects.filter(station=team.current_station)
+        .select_related("target_station")
+        .prefetch_related("weight_conditions__weight")
+        .order_by("-priority", "id")
+    )
+    return next((route for route in routes if automatic_route_matches(route, team)), None)
+
+
 def resolve_automatic_stations(team):
     """
     Advance through AUTO stations until the team reaches:
@@ -224,37 +237,12 @@ def resolve_automatic_stations(team):
     ):
         safety_counter += 1
 
-        if safety_counter > 20:
+        if safety_counter > MAX_AUTOMATIC_STEPS:
             raise AdventureDecisionError(
                 "Automatic story routing entered a loop."
             )
 
-        routes = (
-            AutomaticRoute.objects
-            .filter(
-                station=team.current_station,
-            )
-            .select_related(
-                "target_station",
-            )
-            .prefetch_related("weight_conditions__weight")
-            .order_by(
-                "-priority",
-                "id",
-            )
-        )
-
-        # Routes are priority ordered above; the first match wins. An
-        # unconditional fallback belongs last so conditions get a chance.
-        matching_route = None
-
-        for route in routes:
-            if automatic_route_matches(
-                route,
-                team,
-            ):
-                matching_route = route
-                break
+        matching_route = first_matching_automatic_route(team)
 
         if matching_route is None:
             break

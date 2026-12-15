@@ -13,6 +13,14 @@ class RolePlayDetailsForm(forms.ModelForm):
             "language_target",
         )
 
+    def clean_student_briefing(self):
+        briefing = self.cleaned_data["student_briefing"]
+        if self.instance.pk and self.instance.is_active and not briefing:
+            raise forms.ValidationError(
+                "Unpublish this situation before clearing its student briefing."
+            )
+        return briefing
+
 
 class RoleCardForm(forms.ModelForm):
     class Meta:
