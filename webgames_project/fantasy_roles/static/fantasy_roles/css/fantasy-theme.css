@@ -8828,16 +8828,7 @@ body {
   text-align: center;
 }
 
-.fr-dungeon-hero-logo {
-  width: min(100%, 820px);
-  max-height: clamp(130px, 19vw, 240px);
-  object-fit: contain;
-  filter:
-    drop-shadow(0 0 18px rgb(var(--dungeon-rgb) / 0.55))
-    drop-shadow(0 0 42px rgba(0, 0, 0, 0.72));
-}
-
-.fr-dungeon-hero-fallback-title {
+.fr-dungeon-hero-title {
   margin: 0;
   color: var(--fr-text, #fff4d6);
   font-size: clamp(2.4rem, 8vw, 5.8rem);
@@ -8912,9 +8903,6 @@ body {
     padding: 1rem;
   }
 
-  .fr-dungeon-hero-logo {
-    max-height: 150px;
-  }
 }
 
 /* ============================================================

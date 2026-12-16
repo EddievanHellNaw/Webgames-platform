@@ -3283,13 +3283,6 @@
     padding: 0.85rem !important;
   }
 
-  .fr-dungeon-hero-logo {
-    width: 100% !important;
-    max-width: 100% !important;
-    max-height: 120px !important;
-    object-fit: contain !important;
-  }
-
   .fr-dungeon-hero-difficulty {
     max-width: calc(100vw - 2.5rem) !important;
   }

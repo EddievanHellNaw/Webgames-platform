@@ -3,21 +3,22 @@
   {% include "word_heist/celebrations.html" %}
   {% if dominion %}{% include "word_heist/dominion.html" %}{% endif %}
   {% if not detail %}
-  <details id="wh-teacher-tools" class="wh-panel">
-    <summary>Teacher tools · {{ summaries|length }} match{{ summaries|length|pluralize:"es" }}</summary>
+  <details id="wh-teacher-tools" class="wh-panel" data-wh-keep-open>
+    <summary id="wh-teacher-tools-toggle">Teacher tools · {{ summaries|length }} match{{ summaries|length|pluralize:"es" }}</summary>
   {% endif %}
   {% if run.configuration.features %}
     <p>Enabled pool: {% for feature in run.configuration.features.values %}{{ feature.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
   {% endif %}
   {% if session.status == "ACTIVE" %}
   <form method="post" class="wh-monitor-action" action="{% url 'word_heist:monitor' session.join_code %}">{% csrf_token %}
-    <button name="action" value="end">End session</button>
+    <button id="wh-end-session" name="action" value="end" class="wh-danger"
+            data-wh-confirm="End this session? This stops every match in the session.">End session</button>
   </form>
   {% endif %}
   <div class="wh-cards">
   {% for summary in summaries %}
   <section class="wh-panel">
-    <h2>{% if detail %}Board state{% else %}<a href="{% url 'word_heist:match_detail' session.join_code summary.match.pk %}">Match {{ summary.match.number }}</a>{% endif %}</h2>
+    <h2>{% if detail %}Board state{% else %}<a id="wh-match-{{ summary.match.pk }}-details" href="{% url 'word_heist:match_detail' session.join_code summary.match.pk %}">Match {{ summary.match.number }}</a>{% endif %}</h2>
     {% if summary.match.winner %}<p><strong>{{ summary.match.winner }} win.</strong></p>
     {% elif not summary.playing %}<p>Match ended.</p>
     {% else %}<p>Turn {{ summary.turn.number }} · {{ summary.turn.member.participant }} · {{ summary.turn.get_phase_display }}{% if summary.turn.dice %} · Die {{ summary.turn.dice }}{% endif %}</p>{% endif %}
@@ -40,15 +41,16 @@
         <input type="hidden" name="turn" value="{{ summary.turn.pk }}">
         {% if summary.turn.disputed %}
           <p>Review “{{ summary.turn.answer }}”. {{ summary.turn.challenge.teacher_notes }}</p>
-          <button name="action" value="approve">Accept answer</button>
-          <button name="action" value="reject">Reject answer</button>
+          <button id="wh-approve-{{ summary.match.pk }}" name="action" value="approve">Accept answer</button>
+          <button id="wh-reject-{{ summary.match.pk }}" name="action" value="reject" class="wh-secondary">Reject answer</button>
         {% else %}
-          <button name="action" value="skip">Skip turn</button>
+          <button id="wh-skip-{{ summary.match.pk }}" name="action" value="skip" class="wh-secondary">Skip turn</button>
         {% endif %}
-        <button name="action" value="end_match">End match</button>
-        {% if summary.active_effect %}<button name="action" value="cancel_effect">Cancel event</button>{% endif %}
-        {% if summary.specials and not summary.match.special_state.disabled %}<button name="action" value="disable_spaces">Disable special spaces</button>{% endif %}
-        {% if summary.turn.phase == "retry" %}<button name="action" value="end_retry">End retry decision</button>{% endif %}
+        <button id="wh-end-match-{{ summary.match.pk }}" name="action" value="end_match" class="wh-danger"
+                data-wh-confirm="End Match {{ summary.match.number }}? Other matches will keep playing.">End match</button>
+        {% if summary.active_effect %}<button id="wh-cancel-event-{{ summary.match.pk }}" name="action" value="cancel_effect" class="wh-secondary">Cancel event</button>{% endif %}
+        {% if summary.specials and not summary.match.special_state.disabled %}<button id="wh-disable-{{ summary.match.pk }}" name="action" value="disable_spaces" class="wh-secondary" data-wh-confirm="Disable special spaces for the rest of this match?">Disable special spaces</button>{% endif %}
+        {% if summary.turn.phase == "retry" %}<button id="wh-end-retry-{{ summary.match.pk }}" name="action" value="end_retry" class="wh-secondary">End retry decision</button>{% endif %}
       </form>
     {% endif %}
     {% if detail %}
@@ -60,10 +62,16 @@
       <li>
         <strong>Turn {{ entry.number }} · {{ entry.member.participant }} · {{ entry.crew }}</strong>
         <div>{{ entry.get_phase_display }} · {{ entry.from_square }}{% if entry.to_square %} → {{ entry.to_square }} ({{ entry.direction }}, {{ entry.distance }}){% endif %}{% if entry.final_square %} · Finished at {{ entry.final_square }}{% endif %}</div>
-        {% if entry.challenge %}<div>{{ entry.challenge.category }}: {{ entry.challenge.prompt }}</div>{% endif %}
-        {% if entry.answered_at %}<div>Submitted: {{ entry.answer }} · {{ entry.correct|yesno:"Correct,Incorrect" }} · Accepted: {{ entry.challenge.answers|join:", " }}{% if entry.captured %} · Treasure captured{% endif %}</div>{% endif %}
-        {% if entry.attempts|length > 1 %}
-          <ol>{% for attempt in entry.attempts %}<li>{{ attempt.challenge.prompt }} — {{ attempt.answer }} ({{ attempt.correct|yesno:"correct,incorrect" }})</li>{% endfor %}</ol>
+        {% if entry.attempts %}
+          <ol>{% for attempt in entry.attempts %}<li>{{ attempt.challenge.category }}: {{ attempt.challenge.prompt }}
+            <br>Submitted: {{ attempt.answer }} · {{ attempt.correct|yesno:"Correct,Incorrect" }} · Accepted: {{ attempt.challenge.answers|join:", " }}
+          </li>{% endfor %}</ol>
+          {% if entry.phase == "answer" %}<div>Retry awaiting an answer: {{ entry.challenge.prompt }}</div>{% endif %}
+          {% if entry.teacher_override %}<div>Teacher accepted the answer on review.</div>{% endif %}
+          {% if entry.captured %}<div>Treasure captured.</div>{% endif %}
+        {% elif entry.challenge %}
+          <div>{{ entry.challenge.category }}: {{ entry.challenge.prompt }}</div>
+          {% if entry.answered_at %}<div>Submitted: {{ entry.answer }} · {{ entry.correct|yesno:"Correct,Incorrect" }} · Accepted: {{ entry.challenge.answers|join:", " }}{% if entry.captured %} · Treasure captured{% endif %}</div>{% endif %}
         {% endif %}
       </li>
       {% empty %}<li>No turns yet.</li>{% endfor %}

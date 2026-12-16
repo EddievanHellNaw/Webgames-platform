@@ -7,8 +7,8 @@
 <section class="session-shell session-waiting-page">
   <header class="session-hero session-hero-centered">
     <div class="session-waiting-orb" aria-hidden="true">◆</div>
-    <span class="session-kicker">You Have Joined</span>
-    <h1>Waiting Room</h1>
+    {% if session.game_template.code != "WORD_HEIST" %}<span class="session-kicker">You Have Joined</span>{% endif %}
+    <h1>{% if session.game_template.code == "WORD_HEIST" %}Waiting for Word Heist{% else %}Waiting Room{% endif %}</h1>
     <p class="session-lead">
       Welcome, <strong>{{ participant.display_name }}</strong>.
       Keep this page open while your teacher prepares the activity.
@@ -23,10 +23,10 @@
     </div>
   </header>
 
-  <div class="session-waiting-grid">
+  <div class="session-waiting-grid"{% if session.game_template.code == "WORD_HEIST" and not participant.student_id %} style="grid-template-columns: minmax(0, 1fr);"{% endif %}>
     <article class="session-panel session-waiting-status-card">
-      <span class="session-kicker">Current Status</span>
-      <h2>Preparing Activity</h2>
+      {% if session.game_template.code != "WORD_HEIST" %}<span class="session-kicker">Current Status</span>{% endif %}
+      <h2>{% if session.game_template.code == "WORD_HEIST" %}Your teacher is setting up the matches{% else %}Preparing Activity{% endif %}</h2>
 
       <div class="session-loading-dots" aria-label="Waiting for the session to start">
         <span></span><span></span><span></span>
@@ -44,6 +44,7 @@
       ></div>
     </article>
 
+    {% if session.game_template.code != "WORD_HEIST" or participant.student_id %}
     <article class="session-panel session-waiting-player-card">
       <span class="session-kicker">Player</span>
       <div class="session-waiting-player-mark" aria-hidden="true">
@@ -57,6 +58,7 @@
         <p class="session-muted">No student ID was provided.</p>
       {% endif %}
     </article>
+    {% endif %}
   </div>
 </section>
 

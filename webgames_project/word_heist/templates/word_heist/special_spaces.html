@@ -1,6 +1,6 @@
 {% if specials %}
-<details class="wh-effect">
-  <summary>Inspect special spaces</summary>
+<details id="wh-special-spaces" class="wh-effect" data-wh-keep-open>
+  <summary id="wh-special-spaces-toggle">Inspect special spaces</summary>
   <ul class="wh-history">
   {% for space in specials %}
     <li><strong>{{ space.coordinate }} · {{ space.icon }} {{ space.name }}</strong> · {{ space.status }}

@@ -5,20 +5,20 @@
 <p>{{ run.configuration.activity }} · {{ run.configuration.board }} · Join code <strong>{{ session.join_code }}</strong></p>
 <section class="wh-panel">
   <h2>Automatic distribution</h2>
-  <p>Choose a target crew size. Odd attendance can produce uneven crews.</p>
+  <p>Odd attendance can produce uneven crews.</p>
   <form method="post" class="wh-controls">{% csrf_token %}
     <label for="wh-size">Match format</label>
     <select id="wh-size" name="size">
       {% for size, label in sizes %}<option value="{{ size }}"{% if size == 2 %} selected{% endif %}>{{ label }} ({{ size }} per crew{% if size == 2 %}, recommended{% endif %})</option>{% endfor %}
     </select>
-    <button name="action" value="distribute">Distribute students</button>
+    <button name="action" value="distribute"{% if matches %} class="wh-secondary"{% endif %}>Distribute students</button>
   </form>
 </section>
 <section class="wh-panel">
   <h2>Student assignments</h2>
-  <p>{{ participants|length }} joined. <a href="">Refresh roster</a> to include new arrivals.</p>
+  <p>{{ participants|length }} joined · <a href="">Refresh roster</a></p>
   {% for participant in participants %}
-  <form method="post" class="wh-controls">{% csrf_token %}
+  <form method="post" class="wh-controls wh-roster-row">{% csrf_token %}
     <input type="hidden" name="participant" value="{{ participant.pk }}">
     <label for="wh-crew-{{ participant.pk }}">{{ participant.display_name }}</label>
     <select id="wh-crew-{{ participant.pk }}" name="crew" required{% if not matches %} disabled{% endif %}>
@@ -29,7 +29,7 @@
       </optgroup>
       {% endfor %}
     </select>
-    <button name="action" value="move"{% if not matches %} disabled{% endif %}>Move student</button>
+    <button name="action" value="move" class="wh-secondary"{% if not matches %} disabled{% endif %}>Move student</button>
   </form>
   {% empty %}<p>No students have joined yet.</p>{% endfor %}
 </section>

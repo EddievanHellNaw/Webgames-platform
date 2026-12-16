@@ -418,60 +418,6 @@ input[type="submit"].app-btn {
   margin-top: 0.9rem;
 }
 
-/* Fantasy Roles card preview on the global dashboard */
-.app-game-card-guildbound {
-  grid-template-columns: 1fr;
-  min-height: 220px;
-  border-color: rgba(243, 196, 91, 0.28);
-  background:
-    radial-gradient(circle at top center, rgba(243, 196, 91, 0.12), transparent 20rem),
-    radial-gradient(circle at bottom right, rgba(20, 80, 140, 0.18), transparent 24rem),
-    linear-gradient(180deg, rgba(4, 15, 29, 0.98), rgba(0, 4, 10, 0.99));
-  box-shadow:
-    0 0 24px rgba(243, 196, 91, 0.08),
-    0 18px 44px rgba(0, 0, 0, 0.3);
-}
-
-.app-game-card-guildbound::before {
-  content: "";
-  position: absolute;
-  inset: 8px;
-  border: 1px solid rgba(243, 196, 91, 0.14);
-  border-radius: 14px;
-  pointer-events: none;
-}
-
-.app-game-card-guildbound-logo-wrap,
-.app-game-card-guildbound-footer {
-  position: relative;
-  z-index: 1;
-}
-
-.app-game-card-guildbound-logo-wrap {
-  display: grid;
-  place-items: center;
-  min-height: 120px;
-  padding: 0.35rem;
-}
-
-.app-game-card-guildbound-logo {
-  width: min(100%, 520px);
-  max-height: 115px;
-  object-fit: contain;
-  filter:
-    drop-shadow(0 0 14px rgba(243, 196, 91, 0.24))
-    drop-shadow(0 0 26px rgba(20, 80, 140, 0.18));
-}
-
-.app-game-card-guildbound-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-  margin-top: auto;
-}
-
 @media (min-width: 860px) {
   .fr-game-card-grid,
   .app-game-card-grid {
@@ -1229,217 +1175,93 @@ a.session-btn {
    BRANDED GAME CARDS
    ============================================================ */
 
-.app-game-card-branded {
-  grid-template-columns: 1fr;
-  min-height: 220px;
-  position: relative;
-  overflow: hidden;
-}
-
-.app-game-card-branded::before {
-  content: "";
-  position: absolute;
-  inset: 8px;
+.app-game-card.app-game-card-branded {
+  container: game-card / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 0.75rem;
+  border-block-start-color: var(--game-accent, var(--app-border));
   border-radius: 14px;
-  pointer-events: none;
+  background: var(--app-bg-2);
+  overflow: visible;
+  transform: none;
+  transition: border-color 0.16s ease;
 }
 
-.app-game-card-logo-wrap,
-.app-game-card-branded-footer {
-  position: relative;
-  z-index: 1;
+.app-game-card-branded:hover,
+.app-game-card-branded:focus-within {
+  border-inline-color: var(--app-border-strong);
+  border-block-end-color: var(--app-border-strong);
 }
+
+.app-game-card-guildbound { --game-accent: #b48a45; }
+.app-game-card-fatepath { --game-accent: #9c77ca; }
+.app-game-card-rolecall { --game-accent: #bf7378; }
+.app-game-card-cluebound { --game-accent: #54a29e; }
+.rr-dashboard-card { --game-accent: #d9a94b; }
+.wh-dashboard-card { --game-accent: #d4a853; }
 
 .app-game-card-logo-wrap {
   display: grid;
   place-items: center;
-  min-height: 135px;
-  padding: 0.35rem 0.75rem;
+  min-block-size: 10rem;
+  padding: 0.5rem;
 }
 
-.app-game-card-logo {
-  width: min(100%, 520px);
-  max-height: 125px;
+img.app-game-card-logo {
+  display: block;
+  inline-size: min(100%, 520px);
+  block-size: 125px;
   object-fit: contain;
 }
 
+/* Match the visual footprint of the wide wordmarks without stretching the taller crests. */
+:is(.rr-dashboard-card, .wh-dashboard-card) img.app-game-card-logo {
+  block-size: 165px;
+}
+
+@media (max-width: 560px) {
+  img.app-game-card-logo {
+    block-size: 100px;
+  }
+
+  :is(.rr-dashboard-card, .wh-dashboard-card) img.app-game-card-logo {
+    block-size: 125px;
+  }
+}
+
+.app-game-card-title {
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .app-game-card-branded-footer {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-  margin-top: auto;
+  align-self: end;
+  gap: 0.75rem;
+  border-block-start: 1px solid var(--app-border);
+  padding-block-start: 0.75rem;
 }
 
-.app-game-card-fatepath {
-  border-color: rgba(178, 139, 255, 0.32);
-
-  background:
-    radial-gradient(
-      circle at top center,
-      rgba(134, 91, 255, 0.18),
-      transparent 20rem
-    ),
-    radial-gradient(
-      circle at bottom right,
-      rgba(243, 196, 91, 0.08),
-      transparent 22rem
-    ),
-    linear-gradient(
-      180deg,
-      rgba(24, 17, 50, 0.98),
-      rgba(8, 7, 22, 0.99)
-    );
-
-  box-shadow:
-    0 0 24px rgba(140, 100, 255, 0.10),
-    0 18px 44px rgba(0, 0, 0, 0.3);
+.app-game-card-status {
+  color: var(--app-muted);
+  font-size: 0.875rem;
 }
 
-.app-game-card-fatepath::before {
-  border: 1px solid rgba(178, 139, 255, 0.18);
+.app-game-card-branded-footer .app-btn {
+  min-block-size: 44px;
+  white-space: normal;
+  text-align: center;
 }
 
-.app-game-card-fatepath .app-game-card-logo {
-  filter:
-    drop-shadow(0 0 14px rgba(178, 139, 255, 0.18))
-    drop-shadow(0 0 24px rgba(70, 50, 150, 0.18));
+@container game-card (min-width: 21rem) {
+  .app-game-card-branded-footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 12rem);
+  }
 }
-
-.app-game-card-rolecall {
-  border-color: rgba(205, 118, 118, 0.32);
-
-  background:
-    radial-gradient(
-      circle at top center,
-      rgba(145, 35, 55, 0.22),
-      transparent 20rem
-    ),
-    linear-gradient(
-      180deg,
-      rgba(48, 12, 24, 0.98),
-      rgba(14, 5, 10, 0.99)
-    );
-
-  box-shadow:
-    0 0 24px rgba(180, 50, 70, 0.10),
-    0 18px 44px rgba(0, 0, 0, 0.3);
-}
-
-.app-game-card-rolecall::before {
-  border: 1px solid rgba(230, 170, 110, 0.17);
-}
-
-.app-game-card-rolecall .app-game-card-logo {
-  filter:
-    drop-shadow(0 0 14px rgba(210, 80, 80, 0.18))
-    drop-shadow(0 0 26px rgba(130, 20, 40, 0.18));
-}
-
-.app-game-card-cluebound {
-  border-color: rgba(83, 183, 178, 0.30);
-
-  background:
-    radial-gradient(
-      circle at top left,
-      rgba(44, 130, 128, 0.18),
-      transparent 22rem
-    ),
-    radial-gradient(
-      circle at bottom right,
-      rgba(178, 130, 62, 0.12),
-      transparent 20rem
-    ),
-    linear-gradient(
-      180deg,
-      rgba(8, 31, 34, 0.98),
-      rgba(4, 14, 16, 0.99)
-    );
-
-  box-shadow:
-    0 0 24px rgba(65, 170, 165, 0.08),
-    0 18px 44px rgba(0, 0, 0, 0.3);
-}
-
-.app-game-card-cluebound::before {
-  border: 1px solid rgba(83, 183, 178, 0.16);
-}
-
-.app-game-card-cluebound .app-game-card-logo {
-  filter:
-    drop-shadow(0 0 14px rgba(70, 180, 175, 0.14))
-    drop-shadow(0 0 24px rgba(150, 110, 50, 0.10));
-}
-
-/* ============================================================
-   GAME-SPECIFIC BUTTONS
-   ============================================================ */
-
-.app-btn-game {
-  min-width: 142px;
-}
-
-
-/* Fatepath */
-
-.app-btn-fatepath {
-  border-color: rgba(177, 140, 255, 0.70);
-
-  color: #f4ebff;
-
-  background:
-    linear-gradient(
-      180deg,
-      rgba(91, 63, 160, 0.78),
-      rgba(36, 24, 76, 0.92)
-    );
-
-  box-shadow:
-    0 0 20px rgba(140, 100, 255, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-
-/* Rolecall */
-
-.app-btn-rolecall {
-  border-color: rgba(222, 142, 124, 0.70);
-
-  color: #fff0e8;
-
-  background:
-    linear-gradient(
-      180deg,
-      rgba(145, 45, 58, 0.82),
-      rgba(64, 17, 28, 0.94)
-    );
-
-  box-shadow:
-    0 0 20px rgba(180, 55, 75, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-
-/* Cluebound */
-
-.app-btn-cluebound {
-  border-color: rgba(92, 190, 180, 0.70);
-
-  color: #e6fffb;
-
-  background:
-    linear-gradient(
-      180deg,
-      rgba(33, 112, 109, 0.84),
-      rgba(12, 55, 55, 0.94)
-    );
-
-  box-shadow:
-    0 0 20px rgba(65, 170, 165, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
 .app-ludora-brand {
   display: flex;
   justify-content: center;
@@ -1454,28 +1276,4 @@ a.session-btn {
   filter:
     drop-shadow(0 0 18px rgba(47, 128, 237, 0.16))
     drop-shadow(0 0 28px rgba(243, 196, 91, 0.10));
-}
-
-/* Branded cards collapse to a single action column on narrow screens. */
-@media (max-width: 560px) {
-  .app-game-card-branded {
-    grid-template-columns: 1fr;
-  }
-
-  .app-game-card-branded-footer {
-    display: grid;
-    width: 100%;
-  }
-
-  .app-game-card-branded-footer .app-btn {
-    width: 100%;
-  }
-
-  .app-game-card-logo-wrap {
-    min-height: 105px;
-  }
-
-  .app-game-card-logo {
-    max-height: 100px;
-  }
 }

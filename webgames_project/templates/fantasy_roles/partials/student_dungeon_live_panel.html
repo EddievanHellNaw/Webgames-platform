@@ -58,20 +58,7 @@
   <div class="fr-dungeon-hero-card-bg" aria-hidden="true"></div>
 
   <div class="fr-dungeon-hero-card-content">
-    {% with dungeon_slug=run.dungeon.name|slugify %}
-      {% with logo_path="fantasy_roles/img/dungeons/logos/"|add:dungeon_slug|add:".png" %}
-        <img
-          class="fr-dungeon-hero-logo"
-          src="{% static logo_path %}"
-          alt="{{ run.dungeon.name }} logo"
-          onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
-        >
-
-        <h1 class="fr-dungeon-hero-fallback-title" hidden>
-          {{ run.dungeon.name }}
-        </h1>
-      {% endwith %}
-    {% endwith %}
+    <h1 class="fr-dungeon-hero-title">{{ run.dungeon.name }}</h1>
 
     <div
       class="fr-difficulty-runes fr-dungeon-hero-difficulty"

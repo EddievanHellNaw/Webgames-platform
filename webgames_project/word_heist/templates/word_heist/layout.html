@@ -1,15 +1,17 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Word Heist · Ludora{% endblock %}
-{% block game_theme_css %}<link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}?v=heist-events">{% endblock %}
+{% block game_theme_css %}<link rel="stylesheet" href="{% static 'word_heist/css/game.css' %}?v=vault-review">{% endblock %}
 {% block extra_head %}
   <script src="{% static 'webgames/js/board-steps.js' %}" defer></script>
   <script src="{% static 'word_heist/js/pace.js' %}?v=heist-event-cards" defer></script>
-  <script src="{% static 'word_heist/js/live.js' %}?v=board-focus" defer></script>
+  <script src="{% static 'word_heist/js/live.js' %}?v=vault-review" defer></script>
 {% endblock %}
 {% block content %}
 <div class="wh-shell">
-  <header class="wh-header">{% include "word_heist/logo.html" only %}</header>
+  <aside id="wh-connection" class="wh-connection" role="status" hidden>
+    Live updates paused. The board may be out of date. <a href="">Reload this page</a>.
+  </aside>
   {% block heist_content %}{% endblock %}
   <dialog id="wh-turn-dialog" aria-labelledby="wh-dialog-title" aria-describedby="wh-dialog-message">
     <h1 id="wh-dialog-title"></h1>

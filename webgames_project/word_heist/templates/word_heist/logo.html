@@ -1,2 +1,7 @@
-{% comment %}Replace the temporary wordmark with an img using word_heist/img/word-heist-logo.png when supplied.{% endcomment %}
-<span class="wh-logo {{ logo_class|default:'' }}"><strong>Word Heist</strong><small>Crack the Code of Words</small></span>
+{% load word_heist_assets %}
+{% word_heist_logo_url as logo_url %}
+{% if logo_url %}
+  <img class="{{ logo_class|default:'wh-logo-image' }}" src="{{ logo_url }}" alt="Word Heist: Crack the Code of Words">
+{% else %}
+  <span class="wh-logo {{ logo_class|default:'' }}"><strong>Word Heist</strong><small>Crack the Code of Words</small></span>
+{% endif %}

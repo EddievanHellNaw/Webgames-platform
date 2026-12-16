@@ -2,13 +2,13 @@
 {% block heist_content %}
 <a href="{% url 'games:teacher_dashboard' %}">Teacher dashboard</a>
 <h1>Plan a Word Heist</h1>
-<form method="get" class="wh-panel wh-controls" action="{% url 'word_heist:select' %}">
+<form method="get" class="wh-panel wh-controls wh-setup-fields" action="{% url 'word_heist:select' %}">
   <div>{{ form.level.label_tag }} {{ form.level }} {{ form.level.errors }}</div>
   {% if level %}
     <div>{{ form.activity.label_tag }} {{ form.activity }} {{ form.activity.errors }}</div>
     <div>{{ form.board.label_tag }} {{ form.board }} {{ form.board.errors }}</div>
   {% endif %}
-  <button type="submit">{% if level %}Review setup{% else %}Show activities{% endif %}</button>
+  <button type="submit"{% if activity and board %} class="wh-secondary"{% endif %}>{% if level %}Review setup{% else %}Show activities{% endif %}</button>
 </form>
 {% if activity and board %}
 <section class="wh-panel">
@@ -35,7 +35,7 @@
       {% for mode, icon, description in modes %}
         <label class="wh-mode-card">
           <input type="radio" name="mode" value="{{ mode }}"{% if mode == selected_mode %} checked{% endif %} required>
-          <strong>{{ icon }} {{ mode.label }}</strong>
+          <strong><span aria-hidden="true">{{ icon }}</span> {{ mode.label }}</strong>
           <span>{{ description }}</span>
         </label>
       {% endfor %}

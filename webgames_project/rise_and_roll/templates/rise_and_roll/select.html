@@ -1,7 +1,6 @@
 {% extends "rise_and_roll/layout.html" %}
 {% block rise_content %}
 <header class="rr-header">
-  {% include "rise_and_roll/logo.html" only %}
   <h1>Rise &amp; Roll <small>Climb the Trail</small></h1>
   {% if lobby %}<p>Choose an activity to finish setting up lobby <strong>{{ lobby.join_code }}</strong>. Your join code stays the same.</p>{% endif %}
 </header>

@@ -1,20 +1,3 @@
-.app-game-card.rr-dashboard-card {
-  background: radial-gradient(ellipse at top right, #1b2a6b, #0b1222 75%);
-  border-color: #d9a94b;
-  color: #f4e6c6;
-}
-
-/* The taller artwork needs more height to match the neighboring wordmarks. */
-.rr-dashboard-card .app-game-card-logo {
-  max-height: 164px;
-}
-
-@media (max-width: 560px) {
-  .rr-dashboard-card .app-game-card-logo {
-    max-height: 130px;
-  }
-}
-
 .rr-shell {
   --rr-night: #0b1222;
   --rr-sapphire: #1b2a6b;
@@ -40,12 +23,6 @@
 .rr-shell a { color: var(--rr-sky); text-decoration: underline; text-underline-offset: .18em; }
 .rr-shell :focus-visible { outline: 3px solid var(--rr-sky); outline-offset: 3px; }
 .rr-shell [hidden] { display: none; }
-.rr-logo {
-  display: block;
-  inline-size: min(100%, 13rem);
-  block-size: auto;
-  margin-block-end: .75rem;
-}
 .rr-header, .rr-panel {
   padding: clamp(.75rem, 2.5vw, 1.5rem);
   border: 1px solid var(--app-border);

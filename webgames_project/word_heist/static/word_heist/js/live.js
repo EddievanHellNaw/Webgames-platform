@@ -1,5 +1,6 @@
 let selectedTab = "wh-board-tab";
 const nativeTabFocus = "focusGroup" in HTMLElement.prototype;
+const invalidLiveResponses = new WeakSet();
 
 function selectTab(tab, focus = false) {
   selectedTab = tab.id;
@@ -84,6 +85,7 @@ document.addEventListener("change", (event) => {
 document.addEventListener("htmx:beforeSwap", (event) => {
   if (event.detail.target.id !== "wh-live") return;
   const next = new DOMParser().parseFromString(event.detail.serverResponse, "text/html").querySelector("#wh-live");
+  if (!next && event.detail.xhr) invalidLiveResponses.add(event.detail.xhr);
   // Do not replace a live answer field just because a poll returned unchanged state.
   if (!next || next.dataset.whKey === event.detail.target.dataset.whKey) {
     event.detail.shouldSwap = false;
@@ -95,13 +97,26 @@ document.addEventListener("htmx:beforeSwap", (event) => {
     event.detail.shouldSwap = false;
     return;
   }
-  const tools = next.querySelector("#wh-teacher-tools");
-  if (tools && event.detail.target.querySelector("#wh-teacher-tools[open]")) {
-    tools.open = true;
+  const openDetails = [...event.detail.target.querySelectorAll("details[data-wh-keep-open][open]")];
+  if (openDetails.length) {
+    for (const current of openDetails) {
+      const replacement = next.querySelector("#" + CSS.escape(current.id));
+      if (replacement) replacement.open = true;
+    }
     event.detail.serverResponse = next.outerHTML;
   }
 });
 document.addEventListener("htmx:afterSettle", (event) => {
   if (event.target.id === "wh-live") setupLive(event.target);
+});
+document.addEventListener("htmx:afterRequest", (event) => {
+  if (event.detail.elt?.id !== "wh-live") return;
+  const notice = document.querySelector("#wh-connection");
+  if (notice) notice.hidden = event.detail.successful && !invalidLiveResponses.has(event.detail.xhr);
+});
+document.addEventListener("submit", (event) => {
+  if (!event.target.closest(".wh-shell")) return;
+  const message = event.submitter?.dataset.whConfirm;
+  if (message && !window.confirm(message)) event.preventDefault();
 });
 setupLive(document.querySelector("#wh-live"));
