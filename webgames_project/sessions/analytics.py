@@ -11,6 +11,8 @@ from games.models import GameTemplate
 from rise_and_roll.models import Answer, Turn, Vote
 from roleplay.models import RoleAssignment, RolePlayRecordResponse, RolePlayRecordSubmission, RolePlayRun
 from treasure_hunt.models import TreasureHuntRun
+from word_heist.models import HeistTurn, MatchTreasure
+from word_heist.reporting import answer_attempts, report_turns
 
 
 def _group(title, counts, *, denominator=None):
@@ -27,6 +29,51 @@ def _group(title, counts, *, denominator=None):
 
 def _excerpt(student, context, text):
     return {"student": student, "context": context, "text": text}
+
+
+def _word_heist_analytics(session, run, data):
+    data["activity"] = run.configuration["activity"]
+    data["export_url"] = reverse("word_heist:export_reports", args=[session.join_code])
+    data["monitor_url"] = reverse("word_heist:monitor", args=[session.join_code])
+    matches = run.matches.count()
+    won = run.matches.filter(winner__isnull=False).count()
+    crowns = MatchTreasure.objects.filter(match__run=run, owner__isnull=False).count()
+    outcomes = Counter()
+    categories = defaultdict(Counter)
+    answered = completed = 0
+    for turn in report_turns(run).order_by("-number", "-pk").iterator():
+        completed += turn.phase == HeistTurn.Phase.COMPLETED
+        for attempt in answer_attempts(turn):
+            answered += 1
+            challenge = attempt.get("challenge") or {}
+            category = challenge.get("category") or "Uncategorized"
+            if attempt.get("correct") is not None:
+                correct = attempt["correct"]
+                outcomes["Correct" if correct else "Incorrect"] += 1
+                categories[category][correct] += 1
+            if len(data["examples"]) < 12 and attempt.get("answer"):
+                data["examples"].append(_excerpt(
+                    turn.member.participant.display_name, challenge.get("prompt", ""), attempt["answer"],
+                ))
+    data["metrics"] += [
+        ("Matches", matches), ("Matches with a winner", won), ("Completed turns", completed),
+        ("Answer attempts", answered), ("Crowns captured", crowns),
+    ]
+    data["summary"] = f"{answered} answer attempts recorded. {won} of {matches} matches have a winner."
+    data["note"] = (
+        "Retries count as separate attempts. Answer correctness reflects the submitted answer, "
+        "not a teacher override of the move."
+    )
+    if outcomes:
+        data["groups"].append(_group("Answer outcomes", outcomes))
+        data["groups"].append({
+            "title": "Correct attempts by category",
+            "rows": [
+                {"label": f"{category} (of {sum(counts.values())})", "count": counts[True],
+                 "percent": round(100 * counts[True] / sum(counts.values()))}
+                for category, counts in sorted(categories.items())
+            ],
+        })
 
 
 def session_analytics(session):
@@ -141,12 +188,7 @@ def session_analytics(session):
         run = getattr(session, "word_heist_run", None)
         if not run:
             return data
-        data["activity"] = run.configuration["activity"]
-        data["monitor_url"] = reverse("word_heist:monitor", args=[session.join_code])
-        data["metrics"] += [
-            ("Matches", run.matches.count()),
-            ("Matches with a winner", run.matches.filter(winner__isnull=False).count()),
-        ]
+        _word_heist_analytics(session, run, data)
     elif code == GameTemplate.GameCode.RISE_AND_ROLL:
         run = getattr(session, "rise_run", None)
         if not run:

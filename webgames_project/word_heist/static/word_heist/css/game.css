@@ -175,6 +175,7 @@
 .wh-influence meter::-moz-meter-bar { background: var(--wh-heat-color); }
 .wh-dominion-figure { grid-column: 1 / -1; margin: 0; }
 .wh-dominion-grid {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(var(--wh-columns), minmax(0, 1fr));
   gap: 2px;
@@ -208,27 +209,17 @@
   opacity: var(--wh-foxes);
 }
 .wh-heat-crown {
+  position: absolute;
+  inset: 0;
   z-index: 1;
   display: grid;
   place-items: center;
-  padding: .1em .2em;
-  border-radius: 50%;
-  background: #0b1325;
   color: #ffe4ad;
   text-shadow: 0 1px 3px #080b14;
-  font-size: clamp(.85rem, 3vw, 1.75rem);
+  font-size: min(1.75rem, calc(70cqi / var(--wh-columns)));
   line-height: 1;
 }
 .wh-dominion-figure figcaption { margin-block: .55rem; }
-.wh-crown-tally {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: .25rem .75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 #wh-teacher-tools summary { cursor: pointer; font-weight: 700; }
 .wh-monitor-action { margin-block: .7rem; }
 .wh-mode-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .5rem; }

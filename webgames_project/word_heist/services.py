@@ -54,13 +54,16 @@ def snapshot(activity, board, mode=GameplayMode.CLASSIC, disabled=()):
         raise GameError("All starting positions and treasures must be on the board.")
     if len(treasures) != TREASURES_TO_WIN * 2 - 1:
         raise GameError("Use five treasures so a match always has a winner.")
-    return {
+    config = {
         "activity": activity.title, "level": activity.level, "student_instructions": activity.student_instructions,
         "board": board.name, "width": board.width, "height": board.height, "starts": starts,
         "treasures": treasures, "theme": board.theme, "background": board.background.url if board.background else "",
         "dice_sides": DICE_SIDES, "win": TREASURES_TO_WIN, "banks": challenge_banks(activity),
         **effects.snapshot(board, mode, disabled),
     }
+    if len(effects.empty_squares(config, ())) < len(treasures):
+        raise GameError("This board needs five open squares for crowns.")
+    return config
 
 
 def valid_position(position, board):
@@ -123,8 +126,13 @@ def start(run):
         raise GameError("Assign every student before starting.")
     now = timezone.now()
     for match, crews in zip(matches, lineups, strict=True):
+        config = run.configuration
+        positions = effects.empty_squares(config, (crew.position for crew in crews))
+        if len(positions) < len(config["treasures"]):
+            raise GameError("This board needs five open squares for crowns.")
         MatchTreasure.objects.bulk_create(
-            MatchTreasure(match=match, row=row, column=column) for row, column in run.configuration["treasures"]
+            MatchTreasure(match=match, row=row, column=column)
+            for row, column in random.sample(positions, len(config["treasures"]))
         )
         match.started_at = now
         match.save(update_fields=["started_at"])

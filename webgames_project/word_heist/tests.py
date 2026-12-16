@@ -1,3 +1,4 @@
+import csv
 from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 from threading import Barrier
@@ -190,7 +191,8 @@ class ClassroomTests(TestCase):
         self.intervene(first, "approve")
         self.assertEqual(match.turns.count(), 3)
 
-    def test_treasure_pass_capture_once_victory_and_independent_match(self):
+    @patch("word_heist.services.random.sample", return_value=[(0, 5), (2, 7), (4, 4), (7, 3), (9, 2)])
+    def test_treasure_pass_capture_once_victory_and_independent_match(self, _sample):
         match = self.start(students=4, size=1)
         other = self.run.matches.last()
         ravens = match.crews.first()
@@ -266,7 +268,8 @@ class ClassroomTests(TestCase):
         self.assertNotEqual(ids[0], ids[1])
         self.assertIn(ids[2], ids[:2])
 
-    def test_wrong_answer_cannot_capture_a_crown_or_act_in_another_match(self):
+    @patch("word_heist.services.random.sample", return_value=[(0, 5), (2, 7), (4, 4), (7, 3), (9, 2)])
+    def test_wrong_answer_cannot_capture_a_crown_or_act_in_another_match(self, _sample):
         match = self.start(students=4, size=1)
         other = self.run.matches.last()
         outsider = other.turns.get().member.participant_id
@@ -309,8 +312,8 @@ class ClassroomTests(TestCase):
 
     def test_mode_selection_disables_features_and_seeds_idempotently(self):
         call_command("seed_word_heist", stdout=StringIO())
-        self.assertEqual(HeistFeature.objects.count(), 8)
-        self.assertEqual(self.board.special_spaces.count(), 18)
+        self.assertEqual(HeistFeature.objects.count(), 9)
+        self.assertEqual(self.board.special_spaces.count(), 19)
         self.assertContains(self.client.get(self.setup_url, self.selection), "Gameplay Mode")
         self.client.post(self.setup_url, {**self.selection, "mode": GameplayMode.FIXED,
                                         "disabled": sorted(effects.GLOBAL)})
@@ -492,6 +495,62 @@ class ClassroomTests(TestCase):
         self.assertEqual((claimed.row, claimed.column), previous)
         self.assertEqual(match.treasures.count(), 5)
         self.assertEqual(match.events.filter(code="TREASURE_RELOCATED").count(), 1)
+
+    def test_matches_sample_independent_crown_layouts(self):
+        self.selection["mode"] = GameplayMode.FIXED
+        with patch("word_heist.services.random.sample",
+                   side_effect=[[(0, col) for col in range(5)], [(9, col) for col in range(5)]]) as sample:
+            first = self.start(students=4, size=1)
+        second = self.run.matches.last()
+        self.assertEqual(set(first.treasures.values_list("row", flat=True)), {0})
+        self.assertEqual(set(second.treasures.values_list("row", flat=True)), {9})
+        candidates, count = sample.call_args.args
+        self.assertEqual(count, 5)
+        self.assertNotIn((5, 5), candidates)
+        self.assertNotIn((1, 0), candidates)
+
+    def test_reporting_keeps_attempts_separate_and_requires_session_owner(self):
+        match = self.start(students=3)
+        turn = match.turns.first()
+        turn.attempts = [
+            {"challenge": {"category": "Vocabulary", "prompt": "Name a fruit."},
+             "answer": "=1+1", "correct": False},
+            {"challenge": {"category": "Vocabulary", "prompt": "Name another fruit."},
+             "answer": "apple", "correct": True},
+        ]
+        turn.save(update_fields=["attempts"])
+        report = self.client.get(self.shared("teacher_session_report"))
+        self.assertEqual(dict(report.context["analytics"]["metrics"])["Answer attempts"], 2)
+        self.assertContains(report, "Correct attempts by category")
+        download = self.client.get(self.url("export_reports"))
+        self.assertEqual(download["Content-Type"], "text/csv; charset=utf-8")
+        rows = list(csv.DictReader(StringIO(download.content.decode("utf-8-sig"))))
+        attempts = [row for row in rows if row["Attempt"]]
+        self.assertEqual([(row["Answer"], row["Correct"]) for row in attempts],
+                         [("'=1+1", "No"), ("apple", "Yes")])
+        self.assertEqual(len(rows), 4)  # Two attempts and two classmates without turns.
+        self.client.force_login(get_user_model().objects.create_user("other-heist-teacher"))
+        self.assertEqual(self.client.get(self.url("export_reports")).status_code, 404)
+        self.assertEqual(self.client.get(self.shared("teacher_session_report")).status_code, 404)
+
+    def test_crown_shuffle_moves_unclaimed_crowns_and_preserves_score(self):
+        self.selection["mode"] = GameplayMode.FIXED
+        match = self.start()
+        turn = match.turns.first()
+        before = set(match.treasures.values_list("row", "column"))
+        claimed = match.treasures.first()
+        claimed.owner = turn.crew
+        claimed.save(update_fields=["owner"])
+        self.position_turn(turn, [5, 0])
+        self.commit_move(turn, "5,5")
+        self.correct(turn)
+        after = set(match.treasures.values_list("row", "column"))
+        self.assertEqual(before & after, {(claimed.row, claimed.column)})
+        self.assertEqual(len(after), 5)
+        self.assertEqual(turn.crew.loot.count(), 1)
+        monitor = self.client.get(self.url("monitor"))
+        self.assertEqual(monitor.context["dominion"]["scores"][0]["crowns"], 1)
+        self.assertContains(monitor, "All unclaimed crowns moved to new squares.")
 
     def test_escape_swaps_crews_without_activating_a_landing_zone(self):
         self.selection["mode"] = GameplayMode.FIXED

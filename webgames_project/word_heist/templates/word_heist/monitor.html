@@ -3,5 +3,11 @@
 {% if detail %}<a href="{% url 'word_heist:monitor' session.join_code %}">Classroom dominion</a>{% else %}<a href="{% url 'sessions:teacher_session_history' %}">Session history</a>{% endif %}
 <h1>{% if detail %}Match {{ summaries.0.match.number }}{% else %}Classroom dominion{% endif %}</h1>
 <p>{{ run.configuration.activity }} · {{ run.configuration.board }} · {{ mode_label }} · {{ session.join_code }}</p>
+{% if not detail %}
+<p class="wh-controls">
+  <a href="{% url 'sessions:teacher_session_report' session.join_code %}">Session analytics</a>
+  <a href="{% url 'word_heist:export_reports' session.join_code %}">Download CSV report</a>
+</p>
+{% endif %}
 {% include "word_heist/monitor_live.html" %}
 {% endblock %}

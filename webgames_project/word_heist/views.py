@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 from games.models import GameTemplate
 from sessions.models import GameSession
 
-from . import effects, services
+from . import effects, reporting, services
 from .dominion import dominion_map
 from .models import (
     BoardTemplate, GameplayMode, HeistCrewMember, HeistEvent, HeistFeature,
@@ -83,6 +83,13 @@ def owned_run(request, join_code):
         WordHeistRun.objects.select_related("session"),
         session__join_code=join_code, session__teacher=request.user,
     )
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET"])
+def export_reports(request, join_code):
+    return reporting.export(owned_run(request, join_code))
 
 
 def posted_int(request, name):
@@ -348,11 +355,14 @@ def monitor(request, join_code, match_id=None):
         summaries.append(summary)
     dominion = None
     if match_id is None:
-        captures = [(*(origin or (row, column)), side)
-                    for row, column, origin, side in MatchTreasure.objects.filter(
-                        match__run=run, owner__isnull=False,
-                    ).values_list("row", "column", "origin", "owner__side")]
-        dominion = dominion_map(run.configuration, len(summaries), captures)
+        crowns = list(MatchTreasure.objects.filter(match__run=run).values_list(
+            "row", "column", "owner__side",
+        ))
+        captures = [(row, column, side) for row, column, side in crowns if side is not None]
+        dominion = dominion_map(
+            run.configuration, len(summaries), captures,
+            positions=((row, column) for row, column, _ in crowns),
+        )
     template = "monitor_live" if request.headers.get("HX-Request") == "true" else "monitor"
     return render(request, f"word_heist/{template}.html", {
         "session": session, "summaries": summaries, "run": run,

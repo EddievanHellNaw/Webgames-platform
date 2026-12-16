@@ -654,6 +654,48 @@
 
   .fr-activity-feed {
     margin-top: 1rem;
+    min-width: 0;
+  }
+
+  .fr-activity-feed > summary {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-height: 44px;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .fr-activity-feed > summary::-webkit-details-marker { display: none; }
+  .fr-activity-feed > summary span {
+    margin-left: auto;
+    color: var(--fr-muted);
+    font-size: .875rem;
+  }
+
+  .fr-activity-feed > summary::after {
+    content: "";
+    width: .55rem;
+    height: .55rem;
+    margin-right: .3rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  .fr-activity-feed[open] > summary { margin-bottom: .75rem; }
+  .fr-activity-feed[open] > summary::after { transform: rotate(225deg); }
+
+  .fr-activity-feed .fr-log-entry {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+
+  .fr-activity-feed .fr-log-body { min-width: 0; }
+  .fr-activity-feed .fr-production-evidence {
+    grid-column: 1 / -1;
+    min-width: 0;
+    margin-top: 0;
   }
 
   .fr-log-list {
@@ -11446,7 +11488,6 @@
 
 /* Faces and all three combat values in the boss turn order. */
 .fr-boss-hero-bg { background-position: center, center 22%; }
-.fr-boss-roster-thumb img { object-position: center 20%; }
 .fr-boss-mini-bars { gap: .28rem; }
 .fr-boss-mini-bars span { font-size: .68rem; }
 
@@ -11495,11 +11536,50 @@
   background: #07121e;
 }
 
-.fr-dungeon-room-side .fr-party-turn-mobile-avatar img {
+:is(
+  .fr-dungeon-room-side .fr-party-turn-mobile-avatar,
+  .fr-room-action-hero .fr-room-action-art,
+  .fr-boss-roster-thumb,
+  .fr-boss-turn-target-portrait
+) img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center top;
+  transform: scale(3.5);
+  transform-origin: var(--face-x, 50%) var(--face-y, 8%);
+
+  /* Offset full-body portraits whose faces sit away from the default crop. */
+  &[src*="barbarian_male" i] { --face-x: 66%; }
+  &[src*="bard_male" i],
+  &[src*="assassin_male" i],
+  &[src*="bloodhunter_female" i] { --face-x: 58%; }
+  &[src*="fighter_male" i] { --face-x: 44%; }
+  &[src*="assassin_female" i] { --face-y: 18%; }
+  &[src*="wizard_" i] {
+    --face-y: 12%;
+    transform: scale(4.3);
+  }
+  &[src*="wizard_male" i] {
+    --face-x: 55%;
+    --face-y: 6%;
+  }
+}
+
+/* Keep the party portrait proportions inside the wider action card. */
+.fr-room-action-hero .fr-room-action-art {
+  container-type: size;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.fr-room-action-hero .fr-room-action-art img {
+  width: max(80cqh, 30%);
+  max-width: none;
+}
+
+.fr-room-action-stage.is-playing.is-success:not(.is-treasure) .fr-room-action-hero::after {
+  top: -.65rem;
 }
 
 .fr-dungeon-room-side .fr-party-turn-mobile-badge { display: none; }

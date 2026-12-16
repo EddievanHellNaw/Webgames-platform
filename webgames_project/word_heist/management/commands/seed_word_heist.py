@@ -95,6 +95,7 @@ FEATURES = (
     (effects.ESCAPE, "The Great Escape", "⇆", 0, 1, "A clever diversion has turned the entire heist upside down.", "The crews swap token positions without exchanging crowns or abilities."),
     (effects.INSIDE, "Inside Information", "✉", 0, 1, "A reliable informant revealed another way to crack the code.", "Choose either challenge category before locking a move."),
     (effects.KEY, "Skeleton Key", "⚿", 0, 1, "Every locked door has another way in.", "Retry a missed question with a different challenge from the same category."),
+    (effects.SHUFFLE, "Crown Shuffle", "♛", 0, 1, "The vault has shifted.", "All unclaimed crowns move to new empty squares."),
 )
 
 
@@ -116,6 +117,14 @@ def seed_special_spaces(board):
             if not board.special_spaces.filter(mode=mode, row=row, column=column).exists():
                 space.clean()
                 space.save()
+    if not board.special_spaces.filter(mode=GameplayMode.FIXED, feature=features[effects.SHUFFLE]).exists():
+        space = BoardSpecialSpace(board=board, mode=GameplayMode.FIXED, row=5, column=5,
+                                  feature=features[effects.SHUFFLE])
+        if (not board.special_spaces.filter(mode=space.mode, row=space.row, column=space.column).exists()
+                and not board.treasures.filter(row=space.row, column=space.column).exists()
+                and [space.row, space.column] not in [board.raven_start, board.fox_start]
+                and space.row < board.height and space.column < board.width):
+            space.save()
 
 
 def seed_activity(title, level, description, focus, objectives, vertical, horizontal):

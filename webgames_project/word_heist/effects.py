@@ -13,11 +13,12 @@ BLACKOUT = "SECURITY_BLACKOUT"
 CIPHER = "CRACKED_CIPHER"
 FORTUNE = "FORTUNES_FAVOR"
 TRANSFER = "TREASURE_TRANSFER"
+SHUFFLE = "CROWN_SHUFFLE"
 ESCAPE = "THE_GREAT_ESCAPE"
 INSIDE = "INSIDE_INFORMATION"
 KEY = "SKELETON_KEY"
 TEMPORARY = {LOCKDOWN, BLACKOUT, CIPHER, FORTUNE}
-GLOBAL = TEMPORARY | {TRANSFER, ESCAPE}
+GLOBAL = TEMPORARY | {TRANSFER, SHUFFLE, ESCAPE}
 SUPPLIES = {INSIDE, KEY}
 
 MODE_CARDS = (
@@ -143,24 +144,30 @@ def landing(turn, config):
     save_state(turn)
 
 
+def empty_squares(config, occupied):
+    reserved = set(map(tuple, occupied))
+    reserved.update(map(tuple, config["starts"]))
+    reserved.update(tuple(map(int, key.split(","))) for key in config.get("spaces", {}))
+    return [(row, col) for row in range(config["height"]) for col in range(config["width"])
+            if (row, col) not in reserved]
+
+
 def transfer_candidates(turn, config):
     treasures = list(turn.match.treasures.all())
-    crews = list(turn.match.crews.all())
-    occupied = {tuple(crew.position) for crew in crews}
-    occupied.update(zip((t.row for t in treasures), (t.column for t in treasures)))
-    occupied.update(map(tuple, config["starts"]))
-    occupied.update(tuple(map(int, key.split(","))) for key in config["spaces"])
-    empty = [(row, col) for row in range(config["height"]) for col in range(config["width"])
-             if (row, col) not in occupied]
+    occupied = [crew.position for crew in turn.match.crews.all()]
+    occupied.extend((treasure.row, treasure.column) for treasure in treasures)
+    empty = empty_squares(config, occupied)
     return [treasure for treasure in treasures if treasure.owner_id is None], empty
 
 
 def instant_options(turn, config):
     options = {}
-    if TRANSFER in config["features"]:
+    if {TRANSFER, SHUFFLE} & config["features"].keys():
         treasures, empty = transfer_candidates(turn, config)
-        if treasures and empty:
+        if TRANSFER in config["features"] and treasures and empty:
             options[TRANSFER] = (treasures, empty)
+        if SHUFFLE in config["features"] and treasures and len(empty) >= len(treasures):
+            options[SHUFFLE] = (treasures, empty)
     if ESCAPE in config["features"]:
         crews = list(turn.match.crews.all())
         if crews[0].position != crews[1].position:
@@ -193,6 +200,8 @@ def activate_global(turn, config, fixed_code):
     details = {}
     if code == TRANSFER:
         details = relocate_treasure(turn, options[code])
+    elif code == SHUFFLE:
+        details = shuffle_crowns(turn, options[code])
     elif code == ESCAPE:
         details = swap_crews(turn, options[code])
     else:
@@ -215,6 +224,18 @@ def relocate_treasure(turn, options):
                "notice": f"Crown moved from {coordinate(old)} to {coordinate(new)}."}
     log(turn, "TREASURE_RELOCATED", "Crown relocated", **details)
     return details
+
+
+def shuffle_crowns(turn, options):
+    treasures, empty = options
+    moves = []
+    for treasure, destination in zip(treasures, random.sample(empty, len(treasures)), strict=True):
+        previous = (treasure.row, treasure.column)
+        treasure.origin = treasure.origin or list(previous)
+        treasure.row, treasure.column = destination
+        treasure.save(update_fields=["row", "column", "origin"])
+        moves.append({"previous": coordinate(previous), "location": coordinate(destination)})
+    return {"moves": moves, "notice": "All unclaimed crowns moved to new squares."}
 
 
 def swap_crews(turn, crews):

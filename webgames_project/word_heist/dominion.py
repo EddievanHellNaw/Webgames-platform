@@ -23,10 +23,10 @@ def influence_tile(row, column, crowns, votes, match_count):
     }
 
 
-def dominion_map(config, match_count, captures):
-    crowns = set(map(tuple, config["treasures"]))
+def dominion_map(config, match_count, captures, positions=None):
+    crowns = set(map(tuple, config["treasures"] if positions is None else positions))
     votes = Counter(((row, col), side) for row, col, side in captures)
-    possible_captures = max(1, len(crowns) * match_count)
+    possible_captures = max(1, len(config["treasures"]) * match_count)
     scores = []
     for side, name in enumerate(CREWS):
         captured = sum(votes[crown, side] for crown in crowns)

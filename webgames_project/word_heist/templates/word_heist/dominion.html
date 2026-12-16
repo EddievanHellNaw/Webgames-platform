@@ -19,10 +19,5 @@
       {% endfor %}
     </div>
     <figcaption>Influence is each clan’s share of all available crowns.</figcaption>
-    <ul class="wh-crown-tally" aria-label="Captures by crown, Ravens then Foxes">
-      {% for crown in dominion.crowns %}
-        <li><strong>{{ crown.coordinate }}</strong> <span aria-label="{{ crown.ravens }} Ravens to {{ crown.foxes }} Foxes">{{ crown.ravens }}–{{ crown.foxes }}</span></li>
-      {% endfor %}
-    </ul>
   </figure>
 </section>

@@ -1,8 +1,8 @@
-<section class="fr-panel fr-activity-feed">
-  <div class="fr-panel-heading">
-    <span class="fr-kicker">Party Log</span>
-    <strong>Recent Actions</strong>
-  </div>
+<details class="fr-panel fr-activity-feed" {% if run.status != "BOSS_READY" %}open{% endif %}>
+  <summary>
+    <strong>{% include "fantasy_roles/partials/_png_icon.html" with name="log" extra_class="fr-png-icon-xs" %} Party Log</strong>
+    <span>Recent Actions ({{ recent_attempts|length }})</span>
+  </summary>
 
   {% if recent_attempts %}
     <div class="fr-log-list">
@@ -101,4 +101,4 @@
       No actions have been taken in this room yet.
     </p>
   {% endif %}
-</section>
+</details>

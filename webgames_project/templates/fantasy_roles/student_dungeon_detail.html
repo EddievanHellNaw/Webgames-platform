@@ -3483,6 +3483,14 @@ document.body.addEventListener("htmx:afterSettle", function () {
     const BOSS_LOG_OPEN_KEY = "fr_boss_log_open";
     const BOSS_LOG_SCROLL_KEY = "fr_boss_log_scroll";
 
+    // Carry the disclosure across polling swaps without freezing new entries.
+    let partyLogOpen;
+    document.body.addEventListener("htmx:afterSwap", function (event) {
+      if (event.detail.target.id !== "dungeon-live-panel") return;
+      const log = document.querySelector("#dungeon-live-panel .fr-activity-feed");
+      if (log && partyLogOpen !== undefined) log.open = partyLogOpen;
+    });
+
     function getBossLog() {
       return document.getElementById("fr-boss-log-details");
     }
@@ -3586,6 +3594,7 @@ document.body.addEventListener("htmx:afterSettle", function () {
         return;
       }
 
+      partyLogOpen = swapTarget.querySelector(".fr-activity-feed")?.open;
       saveBossLogState();
     });
 

@@ -1,10 +1,6 @@
 <section class="fr-game-over-panel">
   <div class="fr-game-over-symbol">
-    {% if run.failure_reason == "OUT_OF_AP" %}
-      ✦
-    {% else %}
-      ☠
-    {% endif %}
+    {% include "fantasy_roles/partials/_png_icon.html" with name="game_over" %}
   </div>
 
   <span class="fr-kicker">Dungeon Failed</span>
